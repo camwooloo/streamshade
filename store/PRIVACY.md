@@ -6,11 +6,11 @@ Publisher: **camwooloo**
 
 Privacy and support contact: [Streamshade support](https://github.com/camwooloo/streamshade/issues). GitHub issues are public: do not post credentials, tokens, private conversations, or other sensitive information.
 
-Applies to Streamshade version 0.2.1. Last updated: 12 September 2026.
+Applies to Streamshade version 0.3.0. Last updated: 20 December 2026.
 
 ## What Streamshade processes
 
-Streamshade runs on supported Twitch pages to provide the features you enable. It processes Twitch playback playlists, stream URLs, playback tokens, and existing Twitch authorization/device/session headers to request alternative playback. Those values remain in page/worker memory and are sent only to Twitch's playback services as required for that feature. Streamshade does not ask for your Twitch password.
+Streamshade runs on supported Twitch pages to provide the features you enable. It processes Twitch playback playlists, stream URLs, playback tokens, and existing Twitch authorization/device/session headers to request alternative playback. Those values remain in page/worker memory and are sent only to Twitch's playback services as required for that feature. By default, alternative streams during an ad break are requested as a signed-out viewer: without your authorization, integrity or session headers, and with a separate random device identifier. On replay (VOD) pages, Twitch's client-side ad requests are blocked locally. Streamshade does not ask for your Twitch password.
 
 Optional uptime display reads visible stream-card metadata or requests stream start times from Twitch using the channel login. Channel identifiers and start times are cached temporarily in page memory.
 

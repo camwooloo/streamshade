@@ -1,12 +1,12 @@
 # Third-party notices
 
-## TwitchAdSolutions / VAFT v24
+## TwitchAdSolutions / VAFT v230
 
-Upstream: https://github.com/pixeltris/TwitchAdSolutions
+Upstream: https://github.com/ryanbr/TwitchAdSolutions, the maintained continuation of https://github.com/pixeltris/TwitchAdSolutions (archived 2026-03-05).
 
-Source: `vaft/vaft-ublock-origin.js` at repository commit `c51ef2fe8f667f9dc9216eb550924cf0d732ce27`, retrieved 2026-09-12 and kept verbatim in `reference/vaft.js`. SHA-256: `8ba15a99627c3d2a8fab3c3011b43d68ecb89eb40af549b0052d98449f02f591`. Distributed under the MIT License, copyright (c) 2020-present TwitchAdSolutions Contributors. The full license is included as `LICENSE-VAFT.txt` in the packaged extension and in `reference/LICENSE` in the source tree.
+Source: `vaft/vaft-ublock-origin.js` (VAFT v230, release 68.5.144) at repository commit `93d5c2ba1f1a1ae07373693746cb8da65987aba0`, retrieved 2026-12-20 and kept verbatim in `reference/vaft.js`. SHA-256: `1aba7ea2b754a15bd018d1734c084c5b709fe456280e91675f7d56452a98a4b6`. Distributed under the MIT License, copyright (c) 2020-present TwitchAdSolutions Contributors. The full license is included as `LICENSE-VAFT.txt` in the packaged extension and in `reference/LICENSE` in the source tree.
 
-Streamshade modifies the upstream integration for Manifest V3, switches between fallback orders, adds configuration and status bridging, replaces runtime eval with an import of Twitch's originally requested blob worker, adds request guards, and omits document-visibility and localStorage overrides. The original contributors do not endorse this extension.
+Streamshade modifies the upstream integration for Manifest V3, switches between fallback orders, adds configuration and status bridging, replaces runtime eval with an import of Twitch's originally requested blob worker, adds request guards, leaves other extensions' Worker prototypes untouched, removes page-exposed debugging helpers and the upstream player banner, and omits localStorage overrides. The original contributors do not endorse this extension.
 
 ## Fonts
 

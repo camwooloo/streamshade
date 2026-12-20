@@ -6,24 +6,42 @@ import { sanitizeSettings, DEFAULTS } from '../extension/shared.js';
 
 const source = await readFile('extension/engine/vaft.js', 'utf8');
 const masterUrl = 'https://usher.ttvnw.net/api/channel/hls/tester.m3u8?token=original';
-const mediaUrl = 'https://video-edge.ttvnw.net/live.m3u8';
-const master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,FRAME-RATE=60,CODECS="avc1.64002A,mp4a.40.2"\nhttps://video-edge.ttvnw.net/1080.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,FRAME-RATE=30,CODECS="avc1.64001f,mp4a.40.2"\nhttps://video-edge.ttvnw.net/360.m3u8';
-const ad = '#EXTM3U\n#EXT-X-DATERANGE:ID="stitched-ad",CLASS="twitch-stitched-ad",X-TV-TWITCH-AD-POD-POSITION="MIDROLL"\n#EXTINF:2.0,ad\nhttps://video-edge.ttvnw.net/ad.ts';
-const clean = '#EXTM3U\n#EXTINF:2.0,live\nhttps://video-edge.ttvnw.net/live.ts';
+const mediaUrl = 'https://video-edge.ttvnw.net/1080.m3u8';
+const master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,FRAME-RATE=60.000,CODECS="avc1.64002A,mp4a.40.2",VIDEO="chunked"\nhttps://video-edge.ttvnw.net/1080.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,FRAME-RATE=30.000,CODECS="avc1.4D401E,mp4a.40.2",VIDEO="360p30"\nhttps://video-edge.ttvnw.net/360.m3u8';
+const at = seconds => new Date(Date.now() + seconds * 1000).toISOString();
+const ad = `#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:100\n#EXT-X-DATERANGE:ID="stitched-ad-1",CLASS="twitch-stitched-ad",START-DATE="${at(0)}",DURATION=30,X-TV-TWITCH-AD-POD-LENGTH="1",X-TV-TWITCH-AD-POD-POSITION="0",X-TV-TWITCH-AD-ROLL-TYPE="MIDROLL"\n#EXT-X-PROGRAM-DATE-TIME:${at(0)}\n#EXTINF:2.000,Amazon\nhttps://video-edge.ttvnw.net/ad.ts`;
+const clean = `#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:100\n#EXT-X-PROGRAM-DATE-TIME:${at(0)}\n#EXTINF:2.000,live\nhttps://video-edge.ttvnw.net/live.ts`;
+const tokenOk = () => new Response(JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'test', value: 'token' } } }));
 
+// Runs the adapted engine's page scope in a VM, stopping before its hooks are installed.
 function engine(mode = 'adaptive', muteFallback = true) {
   const events = [];
-  const ctx = vm.createContext({ console: { log() {}, error() {} }, URL, Headers, Request, Response, AbortSignal, Map, setTimeout() {}, clearTimeout() {}, fetch: async () => new Response(''), document: { location: { hostname: 'www.twitch.tv' } }, location: { origin: 'https://www.twitch.tv' }, postMessage: event => events.push(event) });
+  const noop = () => {};
+  const document = { location: { hostname: 'www.twitch.tv', pathname: '/tester', href: 'https://www.twitch.tv/tester' }, readyState: 'loading', addEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+  const ctx = vm.createContext({ console: { log: noop, error: noop }, URL, Headers, Request, Response, AbortController, AbortSignal, Blob, atob, setTimeout, clearTimeout, setInterval: noop, clearInterval: noop, navigator: { userAgent: 'node' }, document, location: { origin: 'https://www.twitch.tv', href: 'https://www.twitch.tv/tester', hostname: 'www.twitch.tv' }, localStorage: { getItem: () => null, setItem: noop }, postMessage: event => events.push(event), frameElement: null, pendingFetchRequests: new Map() });
   ctx.window = ctx;
-  const instrumented = source.slice(0, source.indexOf('    declareOptions(window);')) + `
+  ctx.self = ctx;
+  const cut = source.indexOf('    declareOptions(window);');
+  assert.ok(cut > 0);
+  vm.runInContext(source.slice(0, cut) + `
     declareOptions(window);
     applyStreamshadeSettings(window, { enabled: true, mode: '${mode}', muteFallback: ${muteFallback} });
-    globalThis.api = { getStreamUrlForResolution, parseAttributes, getServerTimeFromM3u8, processM3U8, hookWorkerFetch, applyStreamshadeSettings, stripAdSegments, setToken(fn) { getAccessToken = fn; } };
-  })();`;
-  vm.runInContext(instrumented, ctx);
-  const info = { ChannelName: 'tester', UsherParams: '?token=original', LastPlayerReload: 0, EncodingsM3U8: master, Urls: { [mediaUrl]: { Resolution: '1920x1080', FrameRate: 60, Codecs: 'avc1.64002A' } }, BackupEncodingsM3U8Cache: [], RequestedAds: new Set(), NumStrippedAdSegments: 0 };
-  ctx.StreamInfosByUrl[mediaUrl] = info;
-  return { ctx, events, info, api: ctx.api };
+    globalThis.api = { getStreamUrlForResolution, parseAttributes, getServerTimeFromM3u8, processM3U8, hookWorkerFetch, applyStreamshadeSettings, updateAdblockBanner, gqlRequest, setToken(fn) { getAccessToken = fn; } };
+  })();`, ctx);
+  const state = { ads: true };
+  const network = async input => {
+    const url = String(input instanceof Request ? input.url : input);
+    // Backup masters point at their own variant URLs, as Twitch's do.
+    if (url.includes('usher.')) return new Response(url.includes('sig=') ? master.replaceAll('video-edge', 'backup-edge') : master);
+    return new Response(state.ads && url === mediaUrl ? ad : clean);
+  };
+  ctx.fetch = network;
+  const start = async () => {
+    ctx.api.hookWorkerFetch();
+    await (await ctx.fetch(masterUrl)).text();
+  };
+  const poll = async () => (await ctx.fetch(mediaUrl)).text();
+  return { ctx, events, api: ctx.api, state, start, poll, network };
 }
 
 test('settings accept known values and reject malformed or extra input', () => {
@@ -33,11 +51,7 @@ test('settings accept known values and reject malformed or extra input', () => {
 test('VAFT parser preserves quoted codec commas and chooses requested 1080p', () => {
   const { api } = engine();
   assert.equal(api.parseAttributes('CODECS="avc1.64002A,mp4a.40.2",RESOLUTION=1920x1080').CODECS, 'avc1.64002A,mp4a.40.2');
-  assert.match(api.getStreamUrlForResolution(master, { Resolution: '1920x1080', FrameRate: 60 }), /1080/);
-});
-test('low-bandwidth targets 360p even when normal stream is 1080p', () => {
-  const { api } = engine('swap');
-  assert.match(api.getStreamUrlForResolution(master, { Resolution: '1920x1080', FrameRate: 60 }), /360/);
+  assert.match(api.getStreamUrlForResolution(master, { Resolution: '1920x1080', FrameRate: '60.000', Codecs: 'avc1.64002A,mp4a.40.2' }), /1080/);
 });
 test('missing server-time tags do not crash either Twitch API parser', () => {
   const { api, ctx } = engine();
@@ -45,36 +59,49 @@ test('missing server-time tags do not crash either Twitch API parser', () => {
   ctx.V2API = true;
   assert.equal(api.getServerTimeFromM3u8('#EXTM3U'), null);
 });
-for (const mode of ['adaptive', 'swap']) test(`${mode}: a clean fallback replaces the ad playlist, then returns to normal`, async () => {
-  const { api, events, info } = engine(mode);
+for (const [mode, quality, variant] of [['adaptive', '1080p', '1080'], ['swap', '360p', '360']]) test(`${mode}: a clean backup replaces the ad playlist at ${quality}, then returns to normal`, async () => {
+  const { api, events, ctx, state, start, poll } = engine(mode);
   const requests = [];
-  api.setToken(async (_, playerType) => { requests.push(playerType); return new Response(JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'test', value: 'token' } } })); });
-  const network = async url => new Response(String(url).includes('usher.') ? master : clean);
-  assert.equal(await api.processM3U8(mediaUrl, ad, network), clean);
-  assert.equal(requests[0], mode === 'adaptive' ? 'embed' : 'autoplay');
-  assert.equal(events.at(-1).isReplacing, true);
-  assert.equal(events.at(-1).quality, mode === 'adaptive' ? '1080p' : '360p');
-  assert.equal(await api.processM3U8(mediaUrl, clean, network), clean);
-  assert.equal(info.IsShowingAd, false);
+  const fetched = [];
+  api.setToken(async (_, playerType) => { requests.push(playerType); return tokenOk(); });
+  const network = ctx.fetch;
+  ctx.fetch = async url => { fetched.push(String(url)); return network(url); };
+  await start();
+  assert.doesNotMatch(await poll(), /stitched-ad/);
+  assert.equal(requests[0], 'site');
+  assert.ok(fetched.includes(`https://backup-edge.ttvnw.net/${variant}.m3u8`));
+  const status = events.at(-1);
+  assert.equal(status.isReplacing, true);
+  assert.equal(status.quality, quality);
+  state.ads = false;
+  for (let i = 0; i < 5 && events.at(-1).hasAds; i++) await poll();
+  assert.equal(events.at(-1).hasAds, false);
 });
-test('adaptive probes embed, popout, autoplay when clean backups are unavailable', async () => {
-  const { api, events } = engine();
+test('when no clean backup exists, status reports the replacement as unavailable', async () => {
+  const { api, events, start, poll } = engine();
   const requests = [];
   api.setToken(async (_, type) => { requests.push(type); return new Response('', { status: 403 }); });
-  assert.equal(await api.processM3U8(mediaUrl, ad, async () => new Response('')), ad);
-  assert.deepEqual(requests, ['embed', 'popout', 'autoplay']);
-  assert.equal(events.at(-1).isReplacing, false);
+  await start();
+  await poll();
+  assert.equal(requests[0], 'site');
+  assert.ok(requests.includes('popout') && requests.includes('embed'));
+  assert.notEqual(events.at(-1).isReplacing, true);
+  assert.equal(events.at(-1).hasAds, true);
 });
 test('mute mode emits detection but never requests fallback streams', async () => {
-  const { api, events } = engine('mute');
+  const { api, events, start, poll } = engine('mute');
   api.setToken(() => { throw new Error('Unexpected fallback'); });
-  assert.equal(await api.processM3U8(mediaUrl, ad, () => { throw new Error('Unexpected fetch'); }), ad);
+  await start();
+  assert.equal(await poll(), ad);
   assert.equal(events.at(-1).isMuteOnly, true);
+  assert.equal(events.at(-1).hasAds, true);
 });
 test('disabling protection returns ads unmodified without probing', async () => {
-  const { api, ctx } = engine();
+  const { api, ctx, start, poll } = engine();
+  api.setToken(() => { throw new Error('Unexpected fallback'); });
+  await start();
   api.applyStreamshadeSettings(ctx, { enabled: false, mode: 'adaptive', muteFallback: true });
-  assert.equal(await api.processM3U8(mediaUrl, ad, () => { throw new Error('Unexpected fetch'); }), ad);
+  assert.equal(await poll(), ad);
 });
 test('disabled hook preserves the exact Request object and response', async () => {
   const { api, ctx } = engine();
@@ -85,6 +112,32 @@ test('disabled hook preserves the exact Request object and response', async () =
   api.hookWorkerFetch();
   assert.equal(await ctx.fetch(request), response);
 });
+test('worker fetch hook leaves non-Twitch hosts untouched', async () => {
+  const { api, ctx } = engine();
+  const response = new Response(ad);
+  ctx.fetch = async () => response;
+  api.hookWorkerFetch();
+  assert.equal(await ctx.fetch('https://example.com/list.m3u8'), response);
+});
+test('engine status maps to the states the content script understands', () => {
+  const { api, events } = engine();
+  const state = data => { api.updateAdblockBanner(data); return events.at(-1); };
+  assert.equal(state({ hasAds: false }).state, 'watching');
+  assert.equal(state({ hasAds: true, isStrippingAdSegments: false }).state, 'searching');
+  assert.deepEqual([state({ hasAds: true, isReplacing: true, quality: '720p', activeBackupPlayerType: 'site' })].map(e => [e.state, e.quality])[0], ['replacing', '720p']);
+  assert.equal(state({ hasAds: true, isReplacing: false, activeBackupPlayerType: 'autoplay', allBackupsAdLaden: true }).state, 'unavailable');
+  assert.equal(state({ hasAds: true, isStrippingAdSegments: true, allBackupsAdLaden: true }).state, 'waiting');
+  assert.equal(state({ hasAds: true, isMuteOnly: true }).state, 'muting');
+  assert.ok(events.every(e => e.source === 'streamshade:engine' && e.type === 'playback'));
+});
+test('signed-out GQL requests never send an Authorization header', () => {
+  const { api, events } = engine();
+  api.gqlRequest({ operationName: 'PlaybackAccessToken' }, false);
+  const request = events.at(-1);
+  assert.equal(request.key, 'FetchRequest');
+  assert.equal(request.value.url, 'https://gql.twitch.tv/gql');
+  assert.ok(!('Authorization' in request.value.options.headers));
+});
 test('manifest uses MV3, Twitch-only content scripts, and no broad API permissions', async () => {
   const manifest = JSON.parse(await readFile('extension/manifest.json', 'utf8'));
   assert.equal(manifest.manifest_version, 3);
@@ -92,4 +145,5 @@ test('manifest uses MV3, Twitch-only content scripts, and no broad API permissio
   assert.ok(manifest.content_scripts.every(script => script.matches.every(match => /^https:\/\/(www|m|player)\.twitch\.tv\//.test(match))));
   assert.equal(manifest.content_scripts[0].world, 'MAIN');
   assert.doesNotMatch(source, /\beval\s*\(|new Function\s*\(/);
+  assert.doesNotMatch(source, /localStorage\.(setItem|getItem)\s*=/);
 });

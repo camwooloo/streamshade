@@ -129,14 +129,14 @@ try {
     tokenTypes.push(body.variables.playerType);
     await route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'fixture', value: 'fixture' } } }) });
   });
-  await context.route('https://usher.ttvnw.net/**', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: master }));
+  // Backup masters (requested with a token signature) point at their own variant URLs, as Twitch's do.
+  await context.route('https://usher.ttvnw.net/**', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: route.request().url().includes('sig=') ? master.replaceAll('video-edge', 'backup-edge') : master }));
+  await context.route('https://backup-edge.ttvnw.net/**', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: clean }));
   await context.route('https://video-edge.ttvnw.net/**', route => {
     const url = route.request().url();
-    const n = (playlistCounts.get(url) || 0) + 1;
-    playlistCounts.set(url, n);
-    // The first 1080 request is Twitch's primary stream. A repeated request is
-    // the clean fallback; the 360 fixture is always clean.
-    return route.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: isAd && url.endsWith('/1080.m3u8') && n === 1 ? ad : clean });
+    playlistCounts.set(url, (playlistCounts.get(url) || 0) + 1);
+    // Twitch's primary 1080 stream carries the ad; backups are always clean.
+    return route.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: isAd && url.endsWith('/1080.m3u8') ? ad : clean });
   });
   await context.route('https://www.twitch.tv/streamshade_fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><div class="video-player" style="position:relative;width:800px;height:450px"><video></video></div><div data-test-selector="community-points-summary"><button id="bonus"><span data-test-selector="claimable-bonus__icon">Claim bonus</span></button></div><button id="reward">Spend points</button></body></html>' }));
   const twitch = await context.newPage();
@@ -178,7 +178,7 @@ try {
     }));
   }
   assert.equal(await runPlayer(), clean);
-  assert.equal(tokenTypes[0], 'embed', `Observed token attempts: ${JSON.stringify(tokenTypes)}`);
+  assert.equal(tokenTypes[0], 'site', `Observed token attempts: ${JSON.stringify(tokenTypes)}`);
   results.push('Actual MAIN-world hook wraps a classic blob Worker; an ad fixture becomes clean HLS through mocked Twitch token/CDN requests.');
 
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, mode: 'mute' } }); });

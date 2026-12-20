@@ -20,7 +20,7 @@ Alternative streams during ads, a calmer interface, and the little extras that m
 
 </div>
 
-> **Early access · v0.2.1** — Ready to load unpacked. Chrome Web Store installation is not available yet. Clean replacement streams depend on Twitch; higher resolution and ad-free playback are not guaranteed.
+> **Early access · v0.3.0** — Ready to load unpacked. Chrome Web Store installation is not available yet. Clean replacement streams depend on Twitch; higher resolution and ad-free playback are not guaranteed.
 
 ## Stay with the stream
 
@@ -82,7 +82,7 @@ Screenshots show the actual extension interface using test data, with no persona
 
 **No build tools required.** Download the packaged release and load it once.
 
-1. **[Download the latest release](https://github.com/camwooloo/streamshade/releases/latest).** Under **Assets**, choose `streamshade-0.2.1.zip`, not the automatic “Source code” download.
+1. **[Download the latest release](https://github.com/camwooloo/streamshade/releases/latest).** Under **Assets**, choose `streamshade-0.3.0.zip`, not the automatic “Source code” download.
 2. **Extract the ZIP** into a permanent folder, such as `Documents/Streamshade`.
 3. Enter **`chrome://extensions`** in Chrome's address bar.
 4. Enable **Developer mode** in the top-right corner.

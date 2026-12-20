@@ -1,4 +1,4 @@
-# Streamshade 0.2.1 — Privacy tab
+# Streamshade 0.3.0 — Privacy tab
 
 Paste each numbered Privacy TXT file into its matching dashboard field. All four are below the 1,000-character limit.
 
@@ -15,7 +15,7 @@ For this build, keep **Yes, I am using remote code** and explain the Twitch work
 
 The MV3 policy has an exemption for code running in contexts isolated from extension APIs. Our explanation requests review under that provision; it does not claim Google has approved the architecture. Selecting Yes does not by itself make an MV3 implementation acceptable.
 
-## Data usage — suggested declarations based on the 0.2.1 code
+## Data usage — suggested declarations based on the 0.3.0 code
 
 Google requires disclosure of local-only handling too. The following is a mapping from the current implementation to the dashboard categories; it is not a claim that any of this is uploaded to a Streamshade server.
 

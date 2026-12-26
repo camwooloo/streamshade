@@ -120,3 +120,7 @@ html.ss-hideStories .side-nav nav div:has(> div > button > [class*="storiesLeftN
 html.ss-hideStories .side-nav nav div[style*="margin-top"]:has(> [class*="storiesLeftNavSection"]){display:none!important}
 html.ss-hideStories .side-nav--collapsed .side-bar-contents{padding-top:0!important}
 html.ss-hideStories .side-nav--collapsed .collapse-toggle{margin-top:0!important}
+/* Sidebar channel list scrolls without a visible scrollbar. */
+html.ss-hideSidebarScrollbar .side-nav .scrollable-area,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper{scrollbar-width:none!important}
+html.ss-hideSidebarScrollbar .side-nav .scrollable-area::-webkit-scrollbar,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper::-webkit-scrollbar{display:none!important}
+html.ss-hideSidebarScrollbar .side-nav .simplebar-track,html.ss-hideSidebarScrollbar .side-nav .os-scrollbar{visibility:hidden!important}

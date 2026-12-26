@@ -122,12 +122,17 @@
       if (kind) { if (card.dataset.streamshadeHighlightText !== kind) card.dataset.streamshadeHighlightText = kind; }
       else if (card.hasAttribute('data-streamshade-highlight-text')) card.removeAttribute('data-streamshade-highlight-text');
     }
-    // The rotating header above chat carries Top Gifters and the Bonus Round
-    // (promo train) pages. Hide the whole header, not one page of it.
-    for (const control of document.querySelectorAll('.chat-room__content button[aria-label="Previous leaderboard set"], .chat-room__content [class*="channelLeaderboardHeader"], .chat-room__content [data-test-selector="leaderboard-item-name-test-selector"]')) {
-      let node = control;
-      while (node.parentElement && !node.parentElement.classList.contains('chat-room__content')) node = node.parentElement;
-      if (node.parentElement && !node.querySelector('[data-a-target="chat-scroller"], .chat-scrollable-area__message-container') && node.dataset.streamshadeHighlightText !== 'hype') node.dataset.streamshadeHighlightText = 'hype';
+    // The header above chat rotates Top Gifters, the Bonus Round (promo
+    // train) and a gift-sub ticker. Hide that whole header, never the chat
+    // list, input or highlight stack.
+    for (const content of document.querySelectorAll('.chat-room__content')) {
+      for (const node of content.children) {
+        if (node.querySelector('[data-a-target="chat-scroller"], .chat-scrollable-area__message-container, .chat-input, [data-a-target="chat-input"], .community-highlight-stack__card') || node.matches('.chat-input, [class*="chat-room__"]')) continue;
+        const text = (node.textContent || '').replace(/\s+/g, ' ');
+        const promo = Boolean(node.querySelector('button[aria-label="Previous leaderboard set"], [class*="channelLeaderboard"], [data-test-selector="leaderboard-item-name-test-selector"], [class*="ticker--"]')) || trainPattern.test(text) || /\bbonus round\b|\bgift subs\b|\btop gifters\b/i.test(text);
+        if (promo && node.dataset.streamshadeHighlightText !== 'hype') node.dataset.streamshadeHighlightText = 'hype';
+        else if (!promo && node.dataset.streamshadeHighlightText === 'hype') node.removeAttribute('data-streamshade-highlight-text');
+      }
     }
   }
   function markChatNotice(line) {

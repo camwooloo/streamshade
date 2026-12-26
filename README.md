@@ -20,11 +20,11 @@ Alternative streams during ads, a calmer interface, and the little extras that m
 
 </div>
 
-> **Early access · v0.3.0** — Ready to load unpacked. Chrome Web Store installation is not available yet. Clean replacement streams depend on Twitch; higher resolution and ad-free playback are not guaranteed.
+> **Early access · v0.4.0** — Ready to load unpacked. Chrome Web Store installation is not available yet. Clean replacement streams depend on Twitch; higher resolution and ad-free playback are not guaranteed.
 
 ## Stay with the stream
 
-Streamshade adapts the locally bundled **VAFT** engine from [TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions) (the maintained continuation of the archived pixeltris project) for Manifest V3. Choose how it handles an ad break, then fine-tune the rest of Twitch from one place.
+Streamshade adapts the locally bundled **VAFT** engine from [TwitchAdSolutions](https://github.com/Helli24/TwitchAdSolutions) (a maintained fork of the archived pixeltris project) for Manifest V3. Choose how it handles an ad break, then fine-tune the rest of Twitch from one place.
 
 | Playback mode | What it does |
 | :--- | :--- |
@@ -82,7 +82,7 @@ Screenshots show the actual extension interface using test data, with no persona
 
 **No build tools required.** Download the packaged release and load it once.
 
-1. **[Download the latest release](https://github.com/camwooloo/streamshade/releases/latest).** Under **Assets**, choose `streamshade-0.3.0.zip`, not the automatic “Source code” download.
+1. **[Download the latest release](https://github.com/camwooloo/streamshade/releases/latest).** Under **Assets**, choose `streamshade-0.4.0.zip`, not the automatic “Source code” download.
 2. **Extract the ZIP** into a permanent folder, such as `Documents/Streamshade`.
 3. Enter **`chrome://extensions`** in Chrome's address bar.
 4. Enable **Developer mode** in the top-right corner.
@@ -155,7 +155,7 @@ Found a problem? [Open an issue](https://github.com/camwooloo/streamshade/issues
 
 ## Credits & license
 
-Streamshade is [MIT licensed](LICENSE). Its playback engine adapts VAFT v230 from [ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions), the maintained continuation of the archived [pixeltris/TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions), with the upstream MIT license preserved. Manrope and DM Mono are bundled under the SIL Open Font License. See [third-party notices](THIRD_PARTY_NOTICES.md) for provenance and modifications.
+Streamshade is [MIT licensed](LICENSE). Its playback engine adapts VAFT 68.24.2 from [Helli24/TwitchAdSolutions](https://github.com/Helli24/TwitchAdSolutions), a maintained fork of [ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions) and of the archived [pixeltris/TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions), with the upstream MIT license preserved. Manrope and DM Mono are bundled under the SIL Open Font License. See [third-party notices](THIRD_PARTY_NOTICES.md) for provenance and modifications.
 
 Independent project. Not affiliated with or endorsed by Twitch, 7TV, or TwitchAdSolutions contributors.
 

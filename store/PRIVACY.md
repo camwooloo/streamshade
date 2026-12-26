@@ -6,7 +6,7 @@ Publisher: **camwooloo**
 
 Privacy and support contact: [Streamshade support](https://github.com/camwooloo/streamshade/issues). GitHub issues are public: do not post credentials, tokens, private conversations, or other sensitive information.
 
-Applies to Streamshade version 0.3.0. Last updated: 20 December 2026.
+Applies to Streamshade version 0.4.0. Last updated: 27 December 2026.
 
 ## What Streamshade processes
 

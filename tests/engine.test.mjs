@@ -14,7 +14,7 @@ const clean = `#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:100\n#EXT
 const tokenOk = () => new Response(JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'test', value: 'token' } } }));
 
 // Runs the adapted engine's page scope in a VM, stopping before its hooks are installed.
-function engine(mode = 'adaptive', muteFallback = true) {
+function engine(mode = 'adaptive', recordingFallback = false) {
   const events = [];
   const noop = () => {};
   const document = { location: { hostname: 'www.twitch.tv', pathname: '/tester', href: 'https://www.twitch.tv/tester' }, readyState: 'loading', addEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
@@ -25,7 +25,7 @@ function engine(mode = 'adaptive', muteFallback = true) {
   assert.ok(cut > 0);
   vm.runInContext(source.slice(0, cut) + `
     declareOptions(window);
-    applyStreamshadeSettings(window, { enabled: true, mode: '${mode}', muteFallback: ${muteFallback} });
+    applyStreamshadeSettings(window, { enabled: true, mode: '${mode}', recordingFallback: ${recordingFallback} });
     globalThis.api = { getStreamUrlForResolution, parseAttributes, getServerTimeFromM3u8, processM3U8, hookWorkerFetch, applyStreamshadeSettings, updateAdblockBanner, gqlRequest, setToken(fn) { getAccessToken = fn; } };
   })();`, ctx);
   const state = { ads: true };
@@ -68,7 +68,8 @@ for (const [mode, quality, variant] of [['adaptive', '1080p', '1080'], ['swap', 
   ctx.fetch = async url => { fetched.push(String(url)); return network(url); };
   await start();
   assert.doesNotMatch(await poll(), /stitched-ad/);
-  assert.equal(requests[0], 'site');
+  // Helli24 tries 'site' on platform ps4 first near a session's start, then plain 'site'.
+  assert.match(requests[0], /^site(-PS4)?$/);
   assert.ok(fetched.includes(`https://backup-edge.ttvnw.net/${variant}.m3u8`));
   const status = events.at(-1);
   assert.equal(status.isReplacing, true);
@@ -77,16 +78,35 @@ for (const [mode, quality, variant] of [['adaptive', '1080p', '1080'], ['swap', 
   for (let i = 0; i < 5 && events.at(-1).hasAds; i++) await poll();
   assert.equal(events.at(-1).hasAds, false);
 });
-test('when no clean backup exists, status reports the replacement as unavailable', async () => {
-  const { api, events, start, poll } = engine();
+test('when no clean backup exists, the ad is stripped rather than played', async () => {
+  const { api, ctx, events, start, poll } = engine();
   const requests = [];
   api.setToken(async (_, type) => { requests.push(type); return new Response('', { status: 403 }); });
   await start();
-  await poll();
-  assert.equal(requests[0], 'site');
-  assert.ok(requests.includes('popout') && requests.includes('embed'));
+  const served = await poll();
+  const adSegment = served.split('\n').find(line => line.includes('ad.ts'));
+  assert.match(requests[0], /^site(-PS4)?$/);
+  assert.ok(requests.includes('popout'));
   assert.notEqual(events.at(-1).isReplacing, true);
   assert.equal(events.at(-1).hasAds, true);
+  assert.equal(events.at(-1).isStrippingAdSegments, true);
+  // A stripped segment is still listed, but the hooked fetch answers it with a blank clip.
+  assert.ok(adSegment);
+  assert.equal((await ctx.fetch(adSegment)).headers.get('content-type'), 'video/mp4');
+});
+test('ad stripping stays on whatever the mute setting, and the recording fallback follows its setting', () => {
+  const { api, ctx } = engine();
+  for (const muteFallback of [true, false]) {
+    api.applyStreamshadeSettings(ctx, { enabled: true, mode: 'adaptive', muteFallback, recordingFallback: false });
+    assert.equal(ctx.IsAdStrippingEnabled, true);
+    assert.equal(ctx.LiveRecordingBackup, false);
+  }
+  api.applyStreamshadeSettings(ctx, { enabled: true, mode: 'adaptive', recordingFallback: true });
+  assert.equal(ctx.LiveRecordingBackup, true);
+  api.applyStreamshadeSettings(ctx, { enabled: true, mode: 'mute', recordingFallback: true });
+  assert.equal(ctx.LiveRecordingBackup, false);
+  api.applyStreamshadeSettings(ctx, { enabled: false, mode: 'adaptive', recordingFallback: true });
+  assert.equal(ctx.LiveRecordingBackup, false);
 });
 test('mute mode emits detection but never requests fallback streams', async () => {
   const { api, events, start, poll } = engine('mute');
@@ -100,7 +120,7 @@ test('disabling protection returns ads unmodified without probing', async () => 
   const { api, ctx, start, poll } = engine();
   api.setToken(() => { throw new Error('Unexpected fallback'); });
   await start();
-  api.applyStreamshadeSettings(ctx, { enabled: false, mode: 'adaptive', muteFallback: true });
+  api.applyStreamshadeSettings(ctx, { enabled: false, mode: 'adaptive' });
   assert.equal(await poll(), ad);
 });
 test('disabled hook preserves the exact Request object and response', async () => {
@@ -125,14 +145,15 @@ test('engine status maps to the states the content script understands', () => {
   assert.equal(state({ hasAds: false }).state, 'watching');
   assert.equal(state({ hasAds: true, isStrippingAdSegments: false }).state, 'searching');
   assert.deepEqual([state({ hasAds: true, isReplacing: true, quality: '720p', activeBackupPlayerType: 'site' })].map(e => [e.state, e.quality])[0], ['replacing', '720p']);
-  assert.equal(state({ hasAds: true, isReplacing: false, activeBackupPlayerType: 'autoplay', allBackupsAdLaden: true }).state, 'unavailable');
+  assert.equal(state({ hasAds: true, isReplacing: false, activeBackupPlayerType: null, allBackupsAdLaden: true }).state, 'waiting');
+  assert.equal(state({ hasAds: true, allBackupsAdLaden: true, liveRecording: true }).state, 'recording');
   assert.equal(state({ hasAds: true, isStrippingAdSegments: true, allBackupsAdLaden: true }).state, 'waiting');
   assert.equal(state({ hasAds: true, isMuteOnly: true }).state, 'muting');
   assert.ok(events.every(e => e.source === 'streamshade:engine' && e.type === 'playback'));
 });
 test('signed-out GQL requests never send an Authorization header', () => {
   const { api, events } = engine();
-  api.gqlRequest({ operationName: 'PlaybackAccessToken' }, false);
+  api.gqlRequest({ operationName: 'PlaybackAccessToken' }, false)?.catch?.(() => {});
   const request = events.at(-1);
   assert.equal(request.key, 'FetchRequest');
   assert.equal(request.value.url, 'https://gql.twitch.tv/gql');
@@ -146,4 +167,8 @@ test('manifest uses MV3, Twitch-only content scripts, and no broad API permissio
   assert.equal(manifest.content_scripts[0].world, 'MAIN');
   assert.doesNotMatch(source, /\beval\s*\(|new Function\s*\(/);
   assert.doesNotMatch(source, /localStorage\.(setItem|getItem)\s*=/);
+  // No request outside Twitch: the upstream update check is never called.
+  assert.doesNotMatch(source, /^\s*checkForUpdate\(\);/m);
+  // Worker headers are interpolated as JSON literals, never quote concatenation.
+  assert.doesNotMatch(source, /"'" \+ (GQLDeviceID|AuthorizationHeader|ClientIntegrityHeader|ClientVersion|ClientSession)/);
 });

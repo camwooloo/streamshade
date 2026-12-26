@@ -4,6 +4,8 @@ Validated on 2026-09-12. This file distinguishes automated fixtures from a live 
 
 ## Results
 
+Version 0.4.0: all 17 unit tests (14 engine tests driving the real worker fetch path against VAFT 68.24.2 from Helli24/TwitchAdSolutions) and the browser suite pass. New checks: ad stripping stays on whatever the mute setting, a stripped ad segment is answered with a blank clip, a break replaced by a clean backup never touches the sound, and in mute mode the mute follows a rebuilt player and Twitch's saved mute setting is restored. The browser check for untouched sound fails against 0.3.0. Real Twitch ad breaks are not yet verified.
+
 Version 0.3.0: all 16 unit tests (13 engine tests now driving the real worker fetch path against VAFT v230) and the browser suite pass, including the blob-worker ad replacement, mute mode and protection-off fixtures. Real Twitch ad breaks are not yet verified.
 
 Version 0.2.1: all 14 unit tests and the browser suite pass. Added checks that onboarding exposes every key in the settings schema, retains choices through Back, saves every section only on Finish, and displays GitHub links with Lucide SVGs. Settings navigation follows programmatic/manual scroll position in both directions, native section-link jumps, and the bottom of the page. Geometry checks confirm the sidebar navigation does not overlap its supporting text and fits short windows. The browser suite isolates onboarding choices from subsequent playback and appearance fixtures.

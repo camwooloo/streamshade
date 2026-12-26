@@ -1,12 +1,12 @@
 # Third-party notices
 
-## TwitchAdSolutions / VAFT v230
+## TwitchAdSolutions / VAFT 68.24.2
 
-Upstream: https://github.com/ryanbr/TwitchAdSolutions, the maintained continuation of https://github.com/pixeltris/TwitchAdSolutions (archived 2026-03-05).
+Upstream: https://github.com/Helli24/TwitchAdSolutions, a maintained fork of https://github.com/ryanbr/TwitchAdSolutions, which continues https://github.com/pixeltris/TwitchAdSolutions (archived 2026-03-05).
 
-Source: `vaft/vaft-ublock-origin.js` (VAFT v230, release 68.5.144) at repository commit `93d5c2ba1f1a1ae07373693746cb8da65987aba0`, retrieved 2026-12-20 and kept verbatim in `reference/vaft.js`. SHA-256: `1aba7ea2b754a15bd018d1734c084c5b709fe456280e91675f7d56452a98a4b6`. Distributed under the MIT License, copyright (c) 2020-present TwitchAdSolutions Contributors. The full license is included as `LICENSE-VAFT.txt` in the packaged extension and in `reference/LICENSE` in the source tree.
+Source: `vaft/vaft-ublock-origin.js` (VAFT 68.24.2, internal version 142) at repository commit `14537d11ef6c47e1527e1ac54057a5586ab8e30b`, retrieved 2026-12-27 and kept verbatim in `reference/vaft.js`. SHA-256: `af299bca1fe5f239ae39b4a61ef678fa23a405b4019043ab6ffe154d401358f9`. Distributed under the MIT License, copyright (c) 2020-present TwitchAdSolutions Contributors. The full license is included as `LICENSE-VAFT.txt` in the packaged extension and in `reference/LICENSE` in the source tree.
 
-Streamshade modifies the upstream integration for Manifest V3, switches between fallback orders, adds configuration and status bridging, replaces runtime eval with an import of Twitch's originally requested blob worker, adds request guards, leaves other extensions' Worker prototypes untouched, removes page-exposed debugging helpers and the upstream player banner, and omits localStorage overrides. The original contributors do not endorse this extension.
+Streamshade modifies the upstream integration for Manifest V3, switches between fallback orders, adds configuration and status bridging, replaces runtime eval with an import of Twitch's originally requested blob worker, adds request guards, leaves other extensions' Worker prototypes untouched, removes page-exposed debugging helpers, the upstream player banner and the upstream update check, interpolates worker values as JSON literals, and omits localStorage overrides. The original contributors do not endorse this extension.
 
 ## Fonts
 

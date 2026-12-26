@@ -18,7 +18,7 @@ try {
   const id = new URL(worker.url()).host;
   for (let i = 0; i < 30 && !await worker.evaluate(() => Boolean(globalThis.chrome?.storage?.local)); i++) await new Promise(resolve => setTimeout(resolve, 100));
   for (let i = 0; i < 30 && !await worker.evaluate(async () => Boolean((await chrome.storage.local.get('stats')).stats)); i++) await new Promise(resolve => setTimeout(resolve, 100));
-  await worker.evaluate(async () => chrome.storage.local.set({ settings: { enabled: true, mode: 'adaptive', autoClaim: false, showIndicator: true, muteFallback: true }, stats: { breaks: 0, claims: 0 } }));
+  await worker.evaluate(async () => chrome.storage.local.set({ settings: { enabled: true, mode: 'adaptive', autoClaim: false, showIndicator: true, muteFallback: true, recordingFallback: true }, stats: { breaks: 0, claims: 0 } }));
   const options = await context.newPage();
   options.on('pageerror', error => errors.push(error.message));
   await options.goto(`chrome-extension://${id}/ui/options.html`);
@@ -121,12 +121,14 @@ try {
   const clean = '#EXTM3U\n#EXTINF:2.0,live\nhttps://video-edge.ttvnw.net/live.ts';
   let isAd = true;
   let tokenTypes = [];
+  let otherGql = 0;
   let playlistCounts = new Map();
   await context.route('https://gql.twitch.tv/gql', async route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     const body = route.request().postDataJSON();
     if (Array.isArray(body)) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(() => ({ data: { user: { stream: { createdAt: new Date(Date.now() - 3661000).toISOString() } } } }))) });
-    tokenTypes.push(body.variables.playerType);
+    // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
+    if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
     await route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'fixture', value: 'fixture' } } }) });
   });
   // Backup masters (requested with a token signature) point at their own variant URLs, as Twitch's do.
@@ -177,20 +179,35 @@ try {
       player.postMessage('play');
     }));
   }
+  // Stand in for Twitch, which saves the element's mute to localStorage on every change.
+  await twitch.evaluate(() => {
+    localStorage.setItem('video-muted', '{"default":false}');
+    window.muteChanges = 0;
+    document.addEventListener('volumechange', event => { window.muteChanges++; localStorage.setItem('video-muted', JSON.stringify({ default: event.target.muted })); }, true);
+  });
   assert.equal(await runPlayer(), clean);
-  assert.equal(tokenTypes[0], 'site', `Observed token attempts: ${JSON.stringify(tokenTypes)}`);
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  assert.deepEqual(await twitch.evaluate(() => [document.querySelector('video').muted, window.muteChanges, localStorage.getItem('video-muted')]), [false, 0, '{"default":false}']);
+  assert.match(tokenTypes[0], /^site(-PS4)?$/, `Observed token attempts: ${JSON.stringify(tokenTypes)}`);
   results.push('Actual MAIN-world hook wraps a classic blob Worker; an ad fixture becomes clean HLS through mocked Twitch token/CDN requests.');
+  results.push('A break that a clean backup replaces never touches the sound.');
 
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, mode: 'mute' } }); });
   await twitch.waitForFunction(() => window.StreamshadeMode === 'mute');
-  playlistCounts.clear(); tokenTypes = [];
+  playlistCounts.clear(); tokenTypes = []; otherGql = 0;
   assert.equal(await runPlayer(), ad);
-  assert.equal(tokenTypes.length, 0);
+  assert.equal(tokenTypes.length + otherGql, 0);
   await twitch.waitForFunction(() => document.querySelector('video').muted);
+  // Twitch's saved mute is put back while Streamshade holds the mute, so a player reload can't adopt it.
+  await twitch.waitForFunction(() => localStorage.getItem('video-muted') === '{"default":false}');
+  // The player is rebuilt mid-ad with a fresh, unmuted element: the mute follows it.
+  await twitch.evaluate(() => { const old = document.querySelector('.video-player video'); window.oldVideo = old; old.replaceWith(document.createElement('video')); });
+  await twitch.waitForFunction(() => document.querySelector('.video-player video').muted);
   isAd = false; playlistCounts.clear();
   assert.equal(await runPlayer(), clean);
-  await twitch.waitForFunction(() => !document.querySelector('video').muted);
-  results.push('Mute mode preserves ad playback, skips backup tokens, and restores audio when the break ends.');
+  await twitch.waitForFunction(() => !document.querySelector('.video-player video').muted);
+  assert.equal(await twitch.evaluate(() => localStorage.getItem('video-muted')), '{"default":false}');
+  results.push('Mute mode preserves ad playback, skips backup tokens, follows a rebuilt player, and restores audio and Twitch\'s saved mute when the break ends.');
 
   // Appearance fixtures use representative Twitch targets, without relying on
   // live accounts or modifying a real channel's chat.

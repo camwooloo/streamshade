@@ -2,6 +2,8 @@
 // this page and the extension never stores channel or message history.
 (() => {
   let enabled = false;
+  let tagging = false;
+  const highlightTypes = new Set(['shoutout', 'hype_train', 'community_sub_gift', 'community_gift', 'promotion', 'community_challenge', 'raid', 'target_raid', 'poll', 'prediction', 'pinned_chat', 'creator_goal', 'community_boost', 'rocket_boost_opportunity', 'shared_chat', 'pinata', 'simmer', 'simmer_rain', 'fireworks']);
   let fetching = false;
   const cache = new Map();
   const pageFetch = window.fetch.bind(window);
@@ -27,9 +29,53 @@
     }
     return null;
   }
+  function fiberOf(node) {
+    const key = Object.keys(node).find(key => key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$'));
+    return key ? node[key] : null;
+  }
+  function highlightType(card) {
+    let fiber = fiberOf(card);
+    for (let i = 0; fiber && i < 30; i++, fiber = fiber.return) {
+      const props = fiber.memoizedProps;
+      if (!props || typeof props !== 'object') continue;
+      for (const value of [props.highlight?.event?.type, props.event?.type, props.highlight?.type, props.item?.event?.type]) if (typeof value === 'string' && highlightTypes.has(value)) return value;
+    }
+    return null;
+  }
+  function gameName(node) {
+    let fiber = fiberOf(node);
+    for (let i = 0; fiber && i < 25; i++, fiber = fiber.return) {
+      const props = fiber.memoizedProps;
+      if (!props || typeof props !== 'object') continue;
+      const name = props.gameName ?? props.content?.game?.displayName ?? props.stream?.game?.displayName ?? props.channel?.stream?.game?.displayName ?? props.game?.displayName;
+      if (typeof name === 'string' && name.trim()) return name.trim().slice(0, 80);
+    }
+    return null;
+  }
+  // Tag Twitch's highlight cards with their own event type and give hype-train
+  // sidebar rows their category back, so the isolated content script and CSS
+  // can hide exactly what the person switched off.
+  function tagPage() {
+    for (const card of document.querySelectorAll('.community-highlight-stack__card, .community-highlight')) {
+      const type = highlightType(card);
+      if (type && card.dataset.streamshadeHighlight !== type) card.dataset.streamshadeHighlight = type;
+      else if (!type && card.hasAttribute('data-streamshade-highlight')) card.removeAttribute('data-streamshade-highlight');
+    }
+    for (const meta of document.querySelectorAll('[data-streamshade-hype]:not([data-streamshade-game])')) {
+      const name = gameName(meta);
+      if (name) meta.dataset.streamshadeGame = name;
+    }
+  }
+  setInterval(() => { if (tagging) tagPage(); }, 1000);
   window.addEventListener('message', async event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:content') return;
-    if (event.data.type === 'settings') { enabled = event.data.settings?.enabled === true && event.data.settings?.showUptime === true; return; }
+    if (event.data.type === 'settings') {
+      const value = event.data.settings || {};
+      enabled = value.enabled === true && value.showUptime === true;
+      tagging = value.enabled === true && (value.hideShoutouts === true || value.hideHypeTrains === true);
+      if (tagging) tagPage();
+      return;
+    }
     if (!enabled || event.data.type !== 'uptime' || !Array.isArray(event.data.items) || fetching) return;
     fetching = true;
     try {

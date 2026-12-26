@@ -15,13 +15,18 @@
   const uptime = new Map();
   const boolKeys = Object.keys(defaults).filter(key => typeof defaults[key] === 'boolean' && key !== 'enabled');
   const chatSelector = '.chat-line__message, .seventv-chat-message';
+  const trainPattern = /\b(?:hype|treasure|golden kappa|mythic|community|shared(?: [\w-]+)?)\s+train\b/i;
+  let favourites = [];
+  let favouriteSignature = '';
+  let expandClicks = 0;
+  let expandTimer;
 
   function applySettings() {
     root = document.documentElement;
     if (!root) return;
     for (const key of boolKeys) root.classList.toggle(`ss-${key}`, settings.enabled && settings[key]);
     for (const mode of ['hidden', 'dimmed', 'strikethrough', 'keep']) root.classList.toggle(`ss-deleted-${mode}`, settings.enabled && settings.deletedStyle === mode);
-    if (!settings.enabled || !settings.sidebarHover) closeHover();
+    if (!settings.enabled || !settings.sidebarHover) closeHover(true);
     if (!settings.enabled || settings.deletedStyle === 'native') {
       document.querySelectorAll('.ss-deleted-copy, .ss-deleted-note').forEach(node => node.remove());
       document.querySelectorAll('.ss-has-copy').forEach(node => node.classList.remove('ss-has-copy'));
@@ -29,6 +34,7 @@
       nodeCache = new WeakMap();
     }
     if (!settings.enabled || !settings.showUptime) { document.querySelectorAll('.ss-uptime').forEach(node => node.remove()); document.querySelectorAll('.ss-card-position').forEach(node => node.classList.remove('ss-card-position')); uptime.clear(); }
+    if (!settings.enabled || !settings.favouriteChannels) { document.querySelectorAll('.ss-fav-section, .ss-fav-star').forEach(node => node.remove()); favouriteSignature = ''; }
     // The existing bridge sends settings to both MAIN-world modules.
     window.postMessage({ source: 'streamshade:content', type: 'settings', settings }, location.origin);
     scan();
@@ -41,6 +47,7 @@
       const title = (heading?.textContent || section.getAttribute('aria-label') || '').trim().toLowerCase();
       const type = /viewers also watch/.test(title) ? 'viewers' : /^(recommended|suggested|live) channels$/.test(title) ? 'suggested' : /recommended categories/.test(title) ? 'categories' : title === 'stories' ? 'stories' : null;
       if (type && section.dataset.streamshadeHide !== type) section.dataset.streamshadeHide = type;
+      if (title === 'followed channels' && section.dataset.streamshadeSection !== 'followed') section.dataset.streamshadeSection = 'followed';
     }
   }
   function markPromotions() {
@@ -54,34 +61,267 @@
         try { const url = new URL(control.getAttribute('href'), location.origin); turboLink = url.origin === location.origin && url.pathname === '/turbo'; } catch {}
         const turbo = turboLink || label.some(value => /^turbo(?:\s|$)/i.test(value)) || /^try\s+(?:(?:1|one)[-\s]?month\s+)?ad[-\s]?free$/i.test(text) || /^try\s+turbo\b/i.test(text);
         if (turbo && control.dataset.streamshadePromotion !== 'turbo') control.dataset.streamshadePromotion = 'turbo';
-        else if (!turbo && control.hasAttribute('data-streamshade-promotion')) control.removeAttribute('data-streamshade-promotion');
+        else if (!turbo && control.dataset.streamshadePromotion === 'turbo') control.removeAttribute('data-streamshade-promotion');
       }
     }
+  }
+  function markChatPromotions() {
+    // The Turbo upsell above chat has no stable class. Find it by its own
+    // background asset or exact headline, then hide the wrapper above the chat
+    // header so the header and messages stay untouched.
+    const column = document.querySelector('.channel-root__right-column, .chat-shell');
+    if (!column) return;
+    const found = new Set(column.querySelectorAll('[style*="turbo-ads-upsell-background"]'));
+    for (const control of column.querySelectorAll('button, [role="button"], a')) {
+      if (/^go ad-free on every stream with turbo/i.test((control.textContent || '').replace(/\s+/g, ' ').trim())) found.add(control);
+    }
+    for (let node of found) {
+      if (node.closest('.chat-scrollable-area__message-container, .chat-line__message')) continue;
+      while (node.parentElement && node.parentElement !== column && !node.parentElement.querySelector('.stream-chat-header, .chat-room, [data-a-target="chat-scroller"]')) node = node.parentElement;
+      if (node.querySelector('.stream-chat-header, .chat-room')) continue;
+      if (node.dataset.streamshadePromotion !== 'turbo') node.dataset.streamshadePromotion = 'turbo';
+    }
+  }
+  function markShouts() {
+    // Streamer Shouts live behind a megaphone button in the top bar. Twitch
+    // labels it "Shouts"; the icon path covers other languages.
+    for (const nav of document.querySelectorAll('.top-nav, [data-a-target="top-nav-container"]')) {
+      const buttons = new Set(nav.querySelectorAll('button[aria-label="Shouts"]'));
+      for (const path of nav.querySelectorAll('path[d^="m13 17 9 5V2l-9 5H4"]')) { const button = path.closest('button'); if (button) buttons.add(button); }
+      for (let node of buttons) {
+        while (node.parentElement && node.parentElement.childElementCount === 1 && !node.parentElement.matches('.top-nav__menu, nav')) node = node.parentElement;
+        if (node.dataset.streamshadePromotion !== 'shouts') node.dataset.streamshadePromotion = 'shouts';
+      }
+    }
+  }
+  const farmerUrl = 'https://camwooloo.com/projects/twitch-farmer';
+  function placeFarmerLink() {
+    const existing = document.querySelector('.ss-farmer-link');
+    const menu = document.querySelector('.top-nav__menu');
+    if (!settings.enabled || !settings.showFarmerLink || !menu) { existing?.remove(); return; }
+    // Sit at the start of Twitch's right-hand icon group.
+    const user = menu.querySelector('[data-a-target="user-menu-toggle"]');
+    let item = user;
+    while (item && item.parentElement && item.parentElement.childElementCount < 2 && item.parentElement !== menu) item = item.parentElement;
+    const row = item?.parentElement && item.parentElement !== menu ? item.parentElement : menu.lastElementChild;
+    if (!row || (existing && existing.parentElement === row && row.firstElementChild === existing)) return;
+    const link = existing || document.createElement('a');
+    if (!existing) {
+      link.className = 'ss-farmer-link'; link.href = farmerUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Twitch Farmer'); link.title = 'Twitch Farmer';
+      link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l9-6 9 6v11"/><path d="M2 21h20"/><path d="M8 21v-7h8v7"/><path d="m8 14 8 7m0-7-8 7"/><path d="M10 9.5h4"/></svg>';
+    }
+    row.prepend(link);
+  }
+  function markHighlights() {
+    // MAIN-world page-data.js tags cards with Twitch's own highlight type.
+    // This text check is a fallback for cards it cannot read.
+    for (const card of document.querySelectorAll('.community-highlight-stack__card, .community-highlight')) {
+      const text = (card.textContent || '').replace(/\s+/g, ' ').trim();
+      const kind = trainPattern.test(text) || /\bbonus round\b|\bgift(?:ed|ing)? \d* ?subs?\b|\bcommunity gift\b/i.test(text) ? 'hype' : /^shout-?out\b|to be notified when they are live/i.test(text) ? 'shoutout' : '';
+      if (kind) { if (card.dataset.streamshadeHighlightText !== kind) card.dataset.streamshadeHighlightText = kind; }
+      else if (card.hasAttribute('data-streamshade-highlight-text')) card.removeAttribute('data-streamshade-highlight-text');
+    }
+  }
+  function markChatNotice(line) {
+    if (!line.classList?.contains('user-notice-line')) return;
+    const gift = /\bgift(?:ed|ing)?\b/i.test(line.textContent || '');
+    if (gift && line.dataset.streamshadeNotice !== 'gift') line.dataset.streamshadeNotice = 'gift';
+  }
+  function cardLogin(link) {
+    try { return new URL(link.getAttribute('href'), location.origin).pathname.match(/^\/([a-zA-Z0-9_]{1,25})\/?$/)?.[1]?.toLowerCase() || null; } catch { return null; }
+  }
+  function markSidebarCards() {
+    for (const link of document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card')) {
+      if (link.closest('.ss-fav-section')) continue;
+      const card = link.parentElement?.closest('.side-nav-card') || link;
+      // Hype train labels replace the category line; page-data.js supplies the
+      // category so CSS can show it instead.
+      for (const meta of link.querySelectorAll('.side-nav-card__metadata')) {
+        const train = trainPattern.test(meta.textContent || '');
+        if (train && !meta.hasAttribute('data-streamshade-hype')) meta.dataset.streamshadeHype = '';
+        else if (!train && meta.hasAttribute('data-streamshade-hype')) { meta.removeAttribute('data-streamshade-hype'); meta.removeAttribute('data-streamshade-game'); }
+      }
+      const sponsored = Boolean(link.querySelector('.side-nav-card-promoted-bottom, .side-nav-promoted-followed-card__sponsorship')) || [...link.querySelectorAll('p, span')].some(node => node.childElementCount === 0 && node.textContent.trim() === 'Sponsored');
+      const wrapper = card.parentElement?.childElementCount === 1 ? card.parentElement : card;
+      if (sponsored && !wrapper.hasAttribute('data-streamshade-sponsored')) wrapper.dataset.streamshadeSponsored = '';
+      else if (!sponsored && wrapper.hasAttribute('data-streamshade-sponsored')) wrapper.removeAttribute('data-streamshade-sponsored');
+      const login = cardLogin(link);
+      const favourite = Boolean(login && favourites.some(item => item.login === login));
+      const followed = Boolean(link.closest('[data-streamshade-section="followed"]'));
+      const hideOriginal = favourite && followed && settings.enabled && settings.favouriteChannels;
+      if (hideOriginal && !wrapper.hasAttribute('data-streamshade-favourite')) wrapper.dataset.streamshadeFavourite = '';
+      else if (!hideOriginal && wrapper.hasAttribute('data-streamshade-favourite')) wrapper.removeAttribute('data-streamshade-favourite');
+      if (settings.enabled && settings.favouriteChannels && login && !sidebarCollapsed()) addStar(link, login, favourite);
+    }
+  }
+  function addStar(link, login, favourite) {
+    let star = link.querySelector(':scope .ss-fav-star');
+    if (!star) {
+      star = document.createElement('span');
+      star.className = 'ss-fav-star'; star.setAttribute('role', 'button'); star.tabIndex = 0;
+      star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>';
+      const indicator = link.querySelector('.tw-channel-status-indicator');
+      if (indicator) indicator.before(star); else { star.classList.add('ss-fav-star--floating'); link.append(star); }
+    }
+    star.dataset.login = login;
+    star.classList.toggle('ss-fav-star--on', favourite);
+    const label = favourite ? 'Remove from favourite channels' : 'Add to favourite channels';
+    if (star.getAttribute('aria-label') !== label) { star.setAttribute('aria-label', label); star.title = label; }
+  }
+  function channelDetails(link) {
+    const title = link.querySelector('[data-a-target="side-nav-title"]');
+    const meta = link.querySelector('.side-nav-card__metadata');
+    const status = link.querySelector('[data-a-target="side-nav-live-status"]');
+    const viewers = status?.querySelector('span[aria-hidden="true"]')?.textContent.trim() || '';
+    return {
+      name: (title?.getAttribute('title') || title?.textContent || '').trim(),
+      avatar: link.querySelector('.side-nav-card__avatar img, img.tw-image-avatar')?.src || '',
+      meta: meta?.hasAttribute('data-streamshade-hype') && settings.hideHypeTrains ? meta.dataset.streamshadeGame || '' : (meta?.getAttribute('title') || meta?.textContent || '').trim(),
+      hype: Boolean(meta?.hasAttribute('data-streamshade-hype')),
+      live: Boolean(link.querySelector('.tw-channel-status-indicator')),
+      viewers
+    };
+  }
+  function originalLink(login) {
+    return [...document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card')].find(link => !link.closest('.ss-fav-section') && cardLogin(link) === login) || null;
+  }
+  async function toggleFavourite(login) {
+    const { favourites: stored = [] } = await chrome.storage.local.get('favourites');
+    const list = Array.isArray(stored) ? stored.filter(item => item && /^[a-z0-9_]{1,25}$/.test(item.login)) : [];
+    if (list.some(item => item.login === login)) favourites = list.filter(item => item.login !== login);
+    else {
+      const link = originalLink(login);
+      const details = link ? channelDetails(link) : {};
+      favourites = [...list, { login, name: (details.name || login).slice(0, 25), avatar: /^https:\/\/static-cdn\.jtvnw\.net\//.test(details.avatar || '') ? details.avatar : '' }].slice(0, 100);
+    }
+    favouriteSignature = '';
+    await chrome.storage.local.set({ favourites });
+    scan();
+  }
+  function renderFavourites() {
+    const nav = sidebar;
+    const existing = document.querySelector('.ss-fav-section');
+    if (!nav || !settings.enabled || !settings.favouriteChannels || !favourites.length) { existing?.remove(); favouriteSignature = ''; return; }
+    const anchor = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section');
+    if (!anchor) return;
+    const collapsed = Boolean(sidebarCollapsed());
+    const items = favourites.map((item, order) => {
+      const link = originalLink(item.login);
+      const details = link ? channelDetails(link) : {};
+      return { ...item, name: details.name || item.name || item.login, avatar: details.avatar || item.avatar, meta: details.live ? details.meta : 'Offline', live: Boolean(details.live), viewers: details.live ? details.viewers : '', order };
+    }).sort((a, b) => (b.live - a.live) || (a.order - b.order));
+    const signature = JSON.stringify([collapsed, items.map(item => [item.login, item.name, item.avatar, item.meta, item.live, item.viewers])]);
+    if (existing && existing.nextElementSibling === anchor && signature === favouriteSignature) return;
+    favouriteSignature = signature;
+    const section = existing || document.createElement('div');
+    section.className = 'ss-fav-section side-nav-section';
+    section.setAttribute('role', 'group'); section.setAttribute('aria-label', 'Favourite Channels');
+    const heading = document.createElement('h3'); heading.className = 'ss-fav-heading'; heading.textContent = 'Favourite Channels';
+    const cards = items.map(item => {
+      const link = document.createElement('a');
+      link.className = `ss-fav-card${item.live ? '' : ' ss-fav-card--offline'}`; link.href = `/${item.login}`; link.dataset.login = item.login;
+      link.title = collapsed ? item.name : '';
+      const avatar = document.createElement('span'); avatar.className = 'ss-fav-avatar';
+      if (item.avatar) { const img = document.createElement('img'); img.src = item.avatar; img.alt = ''; avatar.append(img); }
+      else avatar.textContent = item.name.slice(0, 1).toUpperCase();
+      const copy = document.createElement('span'); copy.className = 'ss-fav-copy';
+      const name = document.createElement('span'); name.className = 'ss-fav-name'; name.textContent = item.name;
+      const meta = document.createElement('span'); meta.className = 'ss-fav-meta'; meta.textContent = item.meta;
+      copy.append(name, meta);
+      const status = document.createElement('span'); status.className = 'ss-fav-status';
+      const star = document.createElement('span'); star.className = 'ss-fav-star ss-fav-star--on'; star.setAttribute('role', 'button'); star.tabIndex = 0; star.dataset.login = item.login;
+      star.setAttribute('aria-label', 'Remove from favourite channels'); star.title = 'Remove from favourite channels';
+      star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>';
+      status.append(star);
+      if (item.live) {
+        const dot = document.createElement('span'); dot.className = 'ss-fav-dot tw-channel-status-indicator';
+        const count = document.createElement('span'); count.className = 'ss-fav-viewers'; count.textContent = item.viewers;
+        status.append(dot, count);
+      }
+      link.append(avatar, copy, status);
+      return link;
+    });
+    section.replaceChildren(heading, ...cards);
+    if (section.nextElementSibling !== anchor) anchor.before(section);
+  }
+  function expandFollowed() {
+    if (!settings.enabled || !settings.showAllFollowed || !sidebar || sidebarCollapsed()) return;
+    const button = sidebar.querySelector('[data-streamshade-section="followed"] [data-a-target="side-nav-show-more-button"]');
+    if (!button) { expandClicks = 0; return; }
+    // Twitch loads more followed channels per click; keep clicking until the
+    // button disappears, with a ceiling so a broken page can never loop.
+    if (expandClicks >= 60) return;
+    expandClicks++;
+    button.click();
+    clearTimeout(expandTimer);
+    expandTimer = setTimeout(expandFollowed, 350);
   }
   function sidebarCollapsed() {
     return sidebar?.classList.contains('side-nav--collapsed') || sidebar?.querySelector('[data-a-target="side-nav-expand-button"]');
   }
-  function closeHover() {
+  function setPeek(state) {
+    // ss-peek-open floats the expanded list over the page instead of pushing
+    // the player across; ss-peek-closing plays the slide back before Twitch
+    // collapses it.
+    root.classList.toggle('ss-peek-open', state === 'open');
+    root.classList.toggle('ss-peek-closing', state === 'closing');
+    const column = sidebar && [...(document.querySelector('.twilight-main')?.parentElement?.children || [])].find(node => node.contains(sidebar));
+    document.querySelectorAll('.ss-peek-column').forEach(node => { if (node !== column || !state) node.classList.remove('ss-peek-column'); });
+    if (state && column) column.classList.add('ss-peek-column');
+  }
+  function closeHover(immediate = false) {
     clearTimeout(hoverTimer);
-    if (hoverOpened && sidebar && !sidebarCollapsed()) sidebar.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
-    hoverOpened = false;
+    if (!hoverOpened) { setPeek(null); return; }
+    const collapse = () => {
+      if (hoverOpened && sidebar && !sidebarCollapsed()) sidebar.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
+      hoverOpened = false; setPeek(null);
+    };
+    if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) { collapse(); return; }
+    setPeek('closing');
+    hoverTimer = setTimeout(collapse, 140);
   }
   function bindSidebar() {
     const node = document.querySelector('.side-nav');
     if (node === sidebar) return;
-    closeHover(); sidebar = node;
+    closeHover(true); sidebar = node;
     if (!node) return;
     node.addEventListener('pointerenter', () => {
       clearTimeout(hoverTimer);
-      if (!settings.enabled || !settings.sidebarHover || !sidebarCollapsed()) return;
-      const button = node.querySelector('[data-a-target="side-nav-expand-button"], [data-a-target="side-nav-arrow"]');
-      if (button) { hoverOpened = true; button.click(); }
+      if (!settings.enabled || !settings.sidebarHover) return;
+      if (hoverOpened) { setPeek('open'); return; }
+      if (!sidebarCollapsed()) return;
+      // A short dwell stops the list flying open when the pointer only
+      // crosses the edge of the window.
+      hoverTimer = setTimeout(() => {
+        const button = node.querySelector('[data-a-target="side-nav-expand-button"], [data-a-target="side-nav-arrow"]');
+        if (!button || !sidebarCollapsed()) return;
+        hoverOpened = true; setPeek('open'); button.click();
+      }, 90);
     });
-    node.addEventListener('pointerleave', () => { hoverTimer = setTimeout(closeHover, 220); });
+    node.addEventListener('pointerleave', () => { clearTimeout(hoverTimer); if (hoverOpened) hoverTimer = setTimeout(closeHover, 200); });
     node.addEventListener('click', event => {
-      if (event.isTrusted && event.target.closest('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-expand-button"], [data-a-target="side-nav-arrow"]')) hoverOpened = false;
+      if (event.isTrusted && event.target.closest('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-expand-button"], [data-a-target="side-nav-arrow"]')) { clearTimeout(hoverTimer); hoverOpened = false; setPeek(null); }
     });
   }
+  function onSidebarActivate(event) {
+    if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+    const star = event.target.closest?.('.ss-fav-star');
+    if (star) {
+      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
+      if (event.type === 'click' || event.type === 'keydown') toggleFavourite(star.dataset.login);
+      return;
+    }
+    const card = event.target.closest?.('.ss-fav-card');
+    if (!card || event.type !== 'click' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    // Use Twitch's own link when it is on the page so navigation stays in-app.
+    const original = originalLink(card.dataset.login);
+    if (original) original.click();
+    else { history.pushState(history.state, '', `/${card.dataset.login}`); window.dispatchEvent(new PopStateEvent('popstate', { state: history.state })); }
+  }
+  for (const type of ['click', 'keydown']) document.addEventListener(type, onSidebarActivate, true);
+  for (const type of ['pointerdown', 'mousedown', 'mouseup']) document.addEventListener(type, event => { if (event.target.closest?.('.ss-fav-star')) event.stopPropagation(); }, true);
   function moveChat() {
     if (!settings.enabled || !settings.chatOnLeft) return;
     const chat = document.querySelector('.channel-root__right-column');
@@ -167,9 +407,10 @@
   });
   function scan() {
     if (!document.documentElement) return;
-    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(); }
-    markSections(); markPromotions(); bindSidebar(); moveChat(); pauseFrontPage(); cards();
+    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
+    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
+    for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-notice])')) markChatNotice(line);
   }
   const observer = new MutationObserver(records => {
     // Cache newly arrived chat text before a future moderation mutation can
@@ -180,6 +421,8 @@
       if (line) processMessage(line);
       for (const node of record.addedNodes) if (node.nodeType === 1) {
         if (node.matches(chatSelector)) processMessage(node);
+        if (node.matches('.user-notice-line')) markChatNotice(node);
+        for (const child of node.querySelectorAll('.user-notice-line')) markChatNotice(child);
         for (const child of node.querySelectorAll(chatSelector)) processMessage(child);
       }
     }
@@ -190,8 +433,10 @@
     setInterval(() => { scan(); drawUptime(); }, 1000);
     document.addEventListener('play', pauseFrontPage, true);
   }
-  chrome.storage.local.get('settings').then(({ settings: value }) => { settings = { ...defaults, ...value }; if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true }); });
+  const validFavourites = value => Array.isArray(value) ? value.filter(item => item && typeof item.login === 'string' && /^[a-z0-9_]{1,25}$/.test(item.login)).map(item => ({ login: item.login, name: typeof item.name === 'string' ? item.name.slice(0, 25) : item.login, avatar: typeof item.avatar === 'string' && /^https:\/\/static-cdn\.jtvnw\.net\//.test(item.avatar) ? item.avatar : '' })) : [];
+  chrome.storage.local.get(['settings', 'favourites']).then(({ settings: value, favourites: stored }) => { settings = { ...defaults, ...value }; favourites = validFavourites(stored); if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true }); });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; applySettings(); }
+    if (area === 'local' && changes.favourites) { favourites = validFavourites(changes.favourites.newValue); favouriteSignature = ''; if (!changes.settings) scan(); }
+    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; applySettings(); }
   });
 })();

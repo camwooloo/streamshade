@@ -3,7 +3,9 @@ export const DEFAULTS = Object.freeze({
   alternatingChat: true, hideChatScrollbar: true, showUptime: false,
   hideStories: true, hideViewersAlsoWatch: true, hideSuggestedChannels: true, hideRecommendedCategories: true,
   chatOnLeft: false, deletedStyle: 'dimmed', pauseFeatured: true,
-  hideBits: false, hidePrime: false, hideTurbo: true, sidebarHover: false
+  hideBits: false, hidePrime: false, hideTurbo: true, sidebarHover: false,
+  showAllFollowed: false, hideViewerCounts: false, favouriteChannels: true, hideSponsored: true,
+  hideShoutouts: false, hideHypeTrains: false, showFarmerLink: true
 });
 export const MODES = ['swap', 'adaptive', 'mute'];
 export function sanitizeSettings(input = {}) {

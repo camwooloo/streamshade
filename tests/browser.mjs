@@ -196,24 +196,29 @@ try {
   // live accounts or modifying a real channel's chat.
   await twitch.evaluate(() => {
     const host = document.createElement('div'); host.id = 'appearance-fixture';
-    host.innerHTML = `<nav class="top-nav"><button data-a-target="top-nav-get-bits-button">Get Bits</button><div class="top-nav__prime">Prime crown</div><a href="/turbo">Try Turbo 1 month</a><button id="turbo-trial"><span>Try 1-Month Ad-Free</span></button><button id="inbox">Inbox</button></nav><p id="chat-turbo-mention">Try 1-Month Ad-Free</p>
-    <div class="side-nav side-nav--collapsed" style="width:50px;height:150px"><button data-a-target="side-nav-expand-button">Expand</button><div class="side-nav-section" id="followed"><h3>Followed Channels</h3></div><div class="side-nav-section" id="suggested"><h3>Suggested Channels</h3></div><div class="side-nav-section" id="viewers"><h3>Viewers Also Watch</h3></div><div class="side-nav-section" id="categories"><h3>Recommended Categories</h3></div><div data-a-target="stories-section" id="stories">Stories</div></div>
+    host.innerHTML = `<a href="/tester" data-a-target="preview-card-image-link" style="display:block;position:relative;width:250px;height:140px">Stream card</a><nav class="top-nav"><div class="top-nav__menu"><div></div><div></div><div><div id="nav-row"><div id="shouts-wrap"><div><button aria-label="Shouts" id="shouts"><svg><path d="m13 17 9 5V2l-9 5H4a2 2 0 0 0-2 2v6"/></svg></button></div></div><div id="user-item"><button data-a-target="user-menu-toggle">Me</button></div></div></div></div><button data-a-target="top-nav-get-bits-button">Get Bits</button><div class="top-nav__prime">Prime crown</div><a href="/turbo">Try Turbo 1 month</a><button id="turbo-trial"><span>Try 1-Month Ad-Free</span></button><button id="inbox">Inbox</button></nav><p id="chat-turbo-mention">Try 1-Month Ad-Free</p>
+    <div class="side-nav side-nav--collapsed" style="width:50px;position:relative;z-index:10;background:#fff"><button data-a-target="side-nav-expand-button">Expand</button><div class="side-nav-section" id="followed"><h3>Followed Channels</h3><div id="followed-list"><div><div class="side-nav-card"><a class="side-nav-card__link" href="/alpha"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/alpha.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="Alpha">Alpha</p></div><div class="side-nav-card__metadata"><p title="Chess">Chess</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div><div><div class="side-nav-card"><a class="side-nav-card__link" href="/vegas"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/vegas.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="vegas">vegas</p></div><div class="side-nav-card__metadata"><p title="Marvel Rivals">Marvel Rivals</p></div><div class="side-nav-card-promoted-bottom"><p>Sponsored</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div><div><div class="side-nav-card"><a class="side-nav-card__link" href="/valk"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/valk.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="Valkyrae">Valkyrae</p></div><div class="side-nav-card__metadata"><p title="Hype Train • Level 8">Hype Train • Level 8</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div></div><div class="side-nav-show-more-toggle__button"><button data-a-target="side-nav-show-more-button">Show More</button></div></div><div class="side-nav-section" id="suggested"><h3>Suggested Channels</h3></div><div class="side-nav-section" id="viewers"><h3>Viewers Also Watch</h3></div><div class="side-nav-section" id="categories"><h3>Recommended Categories</h3></div><div data-a-target="stories-section" id="stories">Stories</div></div>
     <div class="chat-scrollable-area"><div class="chat-scrollable-area__message-container"><div class="chat-line__message" data-id="msg-one"><span class="text-fragment">Before moderation</span></div><div class="chat-line__message"><span class="text-fragment">Second message</span></div></div></div>
-    <a href="/tester" data-a-target="preview-card-image-link" style="display:block;position:relative;width:250px;height:140px">Stream card</a>
-    <div class="channel-root__right-column" style="position:fixed;right:0;width:340px;height:200px">Chat</div><div class="channel-root__main">Player column</div><div class="twilight-main"></div>`;
+    <div class="channel-root__right-column" style="position:fixed;right:0;width:340px;height:200px"><div class="chat-shell"><div id="turbo-chat-banner"><div><button><div style="background-image:url(https://static.twitchcdn.net/assets/turbo-ads-upsell-background.svg)"><p>Go Ad-Free on Every Stream with Turbo</p></div></button></div></div><div class="stream-chat"><div class="stream-chat-header" id="chat-header">Stream Chat</div><section class="chat-room"><div class="community-highlight-stack__card" id="bonus-card">Bonus Round - Level 9 4 rewards unlocked</div><div class="community-highlight-stack__card" id="poll-card">Poll: best map?</div><div class="community-highlight-stack__card" id="shoutout-card">Shoutout Follow Tester to be notified when they are live!</div><div class="user-notice-line" id="gift-notice">Someone is gifting 5 Tier 1 Subs</div><div class="user-notice-line" id="sub-notice">Someone subscribed for 3 months</div></section></div></div></div><div class="channel-root__main">Player column</div><div class="twilight-main"></div>`;
     document.body.append(host);
     host.querySelector('.side-nav').addEventListener('click', event => {
-      const button = event.target.closest('button'); if (!button) return;
+      const button = event.target.closest('[data-a-target="side-nav-expand-button"], [data-a-target="side-nav-collapse-button"]'); if (!button) return;
       const nav = host.querySelector('.side-nav');
       const collapsed = nav.classList.toggle('side-nav--collapsed');
       nav.classList.toggle('side-nav--expanded', !collapsed);
       button.dataset.aTarget = collapsed ? 'side-nav-expand-button' : 'side-nav-collapse-button';
       nav.style.width = collapsed ? '50px' : '240px';
     });
+    let more = 0;
+    host.querySelector('[data-a-target="side-nav-show-more-button"]').addEventListener('click', () => {
+      more++;
+      host.querySelector('#followed-list').insertAdjacentHTML('beforeend', `<div><div class="side-nav-card"><a class="side-nav-card__link" href="/extra${more}"><div data-a-target="side-nav-card-metadata"><p data-a-target="side-nav-title" title="Extra ${more}">Extra ${more}</p></div><div data-a-target="side-nav-live-status"><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><div><span aria-hidden="true">10</span></div></div></a></div></div>`);
+      if (more === 3) host.querySelector('.side-nav-show-more-toggle__button').remove();
+    });
   });
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideBits: true, hidePrime: true, hideTurbo: true, sidebarHover: true, showUptime: true, chatOnLeft: true, deletedStyle: 'dimmed' } }); });
   await twitch.waitForFunction(() => document.documentElement.classList.contains('ss-hideBits'));
-  for (const selector of ['[data-a-target="top-nav-get-bits-button"]', '.top-nav__prime', '.top-nav a', '#suggested', '#viewers', '#categories', '#stories']) assert.ok(await twitch.locator(selector).isHidden(), `${selector} should be hidden`);
+  for (const selector of ['[data-a-target="top-nav-get-bits-button"]', '.top-nav__prime', '.top-nav a[href="/turbo"]', '#suggested', '#viewers', '#categories', '#stories']) assert.ok(await twitch.locator(selector).isHidden(), `${selector} should be hidden`);
   assert.ok(await twitch.locator('#followed').isVisible());
   await twitch.waitForFunction(() => getComputedStyle(document.querySelector('#turbo-trial')).display === 'none');
   assert.ok(await twitch.locator('#inbox').isVisible()); assert.ok(await twitch.locator('#chat-turbo-mention').isVisible());
@@ -227,6 +232,47 @@ try {
   assert.equal(await twitch.locator('.channel-root__right-column').evaluate(node => getComputedStyle(node).left), '0px');
   await twitch.waitForFunction(() => document.querySelector('.ss-uptime')?.textContent.startsWith('LIVE 1:01:'), { timeout: 15000 });
   results.push('Bits, Prime, Turbo and selected recommendation sections hide while followed channels remain; hover opens/closes the sidebar; chat moves left; uptime uses a mocked Twitch start time.');
+  // Turbo banner above chat, Shouts, hype/gift cards and notices, sponsored channels.
+  await twitch.waitForFunction(() => getComputedStyle(document.querySelector('#turbo-chat-banner')).display === 'none');
+  assert.ok(await twitch.locator('#chat-header').isVisible());
+  assert.ok(await twitch.locator('#poll-card').isVisible());
+  assert.ok(await twitch.locator('#bonus-card').isVisible(), 'hype cards stay until the option is on');
+  assert.ok(await twitch.locator('#shouts').isVisible());
+  await twitch.waitForFunction(() => getComputedStyle(document.querySelector('[href="/vegas"]').closest('.side-nav-card').parentElement).display === 'none');
+  await twitch.waitForFunction(() => document.querySelector('.top-nav__menu .ss-farmer-link')?.href === 'https://camwooloo.com/projects/twitch-farmer');
+  assert.equal(await twitch.evaluate(() => document.querySelector('#nav-row').firstElementChild.className), 'ss-farmer-link');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, chatOnLeft: false, hideShoutouts: true, hideHypeTrains: true, hideViewerCounts: true, showAllFollowed: true, sidebarHover: false } }); });
+  await twitch.waitForFunction(() => document.documentElement.classList.contains('ss-hideHypeTrains'));
+  for (const selector of ['#bonus-card', '#shoutout-card', '#gift-notice', '#shouts-wrap']) await twitch.waitForFunction(selector => getComputedStyle(document.querySelector(selector)).display === 'none', selector);
+  for (const selector of ['#poll-card', '#sub-notice', '#user-item', '#chat-header']) assert.ok(await twitch.locator(selector).isVisible(), `${selector} should stay visible`);
+  const hypeMeta = twitch.locator('[href="/valk"] .side-nav-card__metadata');
+  await twitch.waitForFunction(() => document.querySelector('[href="/valk"] .side-nav-card__metadata').hasAttribute('data-streamshade-hype'));
+  assert.ok(await hypeMeta.locator('p').isHidden());
+  results.push('Turbo banner above chat, Shouts, hype/gift/Bonus Round cards, gift notices and sponsored sidebar channels hide; polls, sub notices and chat stay; farm button opens Twitch Farmer.');
+  // Expand the sidebar for followed-channel features.
+  await twitch.locator('[data-a-target="side-nav-expand-button"]').click();
+  await twitch.waitForFunction(() => document.querySelectorAll('#followed-list .side-nav-card').length === 6, null, { timeout: 8000 });
+  assert.ok(await twitch.locator('.side-nav-show-more-toggle__button').count() === 0);
+  assert.ok(await twitch.locator('[href="/alpha"] .tw-channel-status-indicator').isVisible());
+  assert.ok(await twitch.locator('[href="/alpha"] [data-a-target="side-nav-live-status"] span[aria-hidden]').isHidden());
+  results.push('Show all keeps pressing Show More until every followed channel is loaded; viewer counts collapse to the live dot.');
+  await twitch.locator('[href="/alpha"]').hover();
+  const star = twitch.locator('[href="/alpha"] .ss-fav-star');
+  await star.waitFor({ state: 'visible' });
+  assert.ok(await twitch.locator('[href="/alpha"] .tw-channel-status-indicator').isHidden(), 'star replaces the live dot on hover');
+  const urlBefore = twitch.url();
+  await star.click();
+  await twitch.waitForFunction(() => document.querySelector('.ss-fav-section .ss-fav-card[data-login="alpha"]'));
+  assert.equal(twitch.url(), urlBefore, 'clicking the star must not follow the channel link');
+  assert.equal(await twitch.evaluate(() => document.querySelector('.ss-fav-section').nextElementSibling.id), 'followed');
+  assert.equal(await twitch.locator('.ss-fav-section .ss-fav-name').textContent(), 'Alpha');
+  assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isHidden(), 'favourite leaves the followed list');
+  assert.deepEqual(await worker.evaluate(async () => (await chrome.storage.local.get('favourites')).favourites.map(item => item.login)), ['alpha']);
+  await twitch.locator('.ss-fav-card[data-login="alpha"]').hover();
+  await twitch.locator('.ss-fav-card[data-login="alpha"] .ss-fav-star').click();
+  await twitch.waitForFunction(() => !document.querySelector('.ss-fav-section'));
+  assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isVisible());
+  results.push('Hovering a channel swaps its live dot for a star; starring pins it in a Favourite Channels section at the top without opening the channel, and unstarring returns it.');
   await twitch.evaluate(() => {
     const line = document.querySelector('[data-id="msg-one"]');
     line.innerHTML = '<span data-a-target="chat-deleted-message-placeholder">Message deleted</span>';

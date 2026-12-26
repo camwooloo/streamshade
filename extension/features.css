@@ -43,3 +43,73 @@ html.ss-deleted-strikethrough .ss-deleted{text-decoration:line-through!important
 .ss-deleted-copy{white-space:pre-wrap;overflow-wrap:anywhere}
 .ss-deleted-note{font-size:.85em;opacity:.7;margin-left:.4em}
 .ss-deleted.ss-has-copy [data-a-target="chat-deleted-message-placeholder"],.ss-deleted.ss-has-copy .chat-line__message--deleted-notice{display:none!important}
+
+/* Streamer Shouts and in-chat shoutout cards. */
+html.ss-hideShoutouts [data-streamshade-promotion="shouts"],
+html.ss-hideShoutouts [data-streamshade-highlight="shoutout"],
+html.ss-hideShoutouts [data-streamshade-highlight-text="shoutout"]{display:none!important}
+/* Hype trains, gift subs, Bonus Rounds and gift promotions. */
+html.ss-hideHypeTrains [data-streamshade-highlight="hype_train"],
+html.ss-hideHypeTrains [data-streamshade-highlight="community_sub_gift"],
+html.ss-hideHypeTrains [data-streamshade-highlight="community_gift"],
+html.ss-hideHypeTrains [data-streamshade-highlight="promotion"],
+html.ss-hideHypeTrains [data-streamshade-highlight="community_challenge"],
+html.ss-hideHypeTrains [data-streamshade-highlight-text="hype"],
+html.ss-hideHypeTrains [data-streamshade-notice="gift"]{display:none!important}
+html.ss-hideHypeTrains [data-streamshade-hype]>*{display:none!important}
+html.ss-hideHypeTrains [data-streamshade-hype]::after{content:attr(data-streamshade-game);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Sponsored channels in the sidebar. */
+html.ss-hideSponsored [data-streamshade-sponsored],
+html.ss-hideSponsored .side-nav .side-nav-card:has(.side-nav-card-promoted-bottom),
+html.ss-hideSponsored .side-nav .side-nav-card:has(.side-nav-promoted-followed-card__sponsorship){display:none!important}
+/* Show every followed channel: Streamshade keeps pressing Show More. */
+html.ss-showAllFollowed [data-streamshade-section="followed"] .side-nav-show-more-toggle__button{display:none!important}
+/* Viewer counts become a plain live dot. */
+html.ss-hideViewerCounts .side-nav [data-a-target="side-nav-live-status"] .tw-channel-status-indicator~*,
+html.ss-hideViewerCounts .ss-fav-viewers{display:none!important}
+/* Favourite channels. */
+.ss-fav-star{display:none;align-items:center;justify-content:center;width:16px;height:16px;margin:0 2px 0 0;padding:0;border-radius:4px;color:var(--color-text-alt-2,#adadb8);cursor:pointer;flex:0 0 auto}
+.ss-fav-star svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.ss-fav-star:hover,.ss-fav-star:focus-visible{color:#f5c518;outline:none}
+.ss-fav-star--on{color:#f5c518}
+.ss-fav-star--on svg{fill:currentColor}
+.ss-fav-star--floating{position:absolute;right:10px;top:8px}
+html.ss-favouriteChannels .side-nav-card__link:hover .ss-fav-star,html.ss-favouriteChannels .side-nav-card__link:focus-within .ss-fav-star,
+html.ss-favouriteChannels .side-nav a.side-nav-card:hover .ss-fav-star,.ss-fav-card:hover .ss-fav-star,.ss-fav-card:focus-within .ss-fav-star{display:inline-flex}
+html.ss-favouriteChannels .side-nav-card__link:hover .tw-channel-status-indicator,html.ss-favouriteChannels .side-nav a.side-nav-card:hover .tw-channel-status-indicator,.ss-fav-card:hover .ss-fav-dot{display:none!important}
+html.ss-favouriteChannels .side-nav-card__link:has(.ss-fav-star--floating){position:relative}
+html.ss-favouriteChannels [data-streamshade-favourite]{display:none!important}
+html:not(.ss-favouriteChannels) .ss-fav-section,html:not(.ss-favouriteChannels) .ss-fav-star{display:none!important}
+.ss-fav-section{display:block;padding-bottom:4px}
+.ss-fav-heading{margin:0;padding:10px 10px 5px;font-size:var(--font-size-6,14px);font-weight:600;line-height:1.2;color:var(--color-text-base,#efeff1)}
+.ss-fav-card{display:flex;align-items:center;gap:10px;height:42px;padding:5px 10px;color:var(--color-text-base,#efeff1)!important;text-decoration:none!important;box-sizing:border-box}
+.ss-fav-card:hover{background:var(--color-background-interactable-hover,#53535f3d)}
+.ss-fav-avatar{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--color-background-alt-2,#26262c);font:600 13px/1 system-ui}
+.ss-fav-avatar img{width:100%;height:100%;object-fit:cover}
+.ss-fav-card--offline .ss-fav-avatar{filter:grayscale(1);opacity:.6}
+.ss-fav-copy{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.ss-fav-name,.ss-fav-meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ss-fav-name{font-size:var(--font-size-5,14px);font-weight:600;line-height:1.2}
+.ss-fav-meta{font-size:var(--font-size-6,13px);line-height:1.2;color:var(--color-text-alt-2,#adadb8)}
+.ss-fav-status{display:flex;align-items:center;gap:5px;align-self:flex-start;margin-top:2px;font-size:var(--font-size-6,13px);color:var(--color-text-base,#efeff1)}
+.ss-fav-dot{display:block;width:8px;height:8px;border-radius:50%;background:var(--color-fill-live,#eb0400)}
+.side-nav--collapsed .ss-fav-heading,.side-nav--collapsed .ss-fav-copy,.side-nav--collapsed .ss-fav-status{display:none!important}
+.side-nav--collapsed .ss-fav-card{justify-content:center;padding:6px 0}
+/* Top-bar shortcut to Twitch Farmer. */
+.ss-farmer-link{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:30px;height:30px;margin:0 5px;border-radius:4px;color:var(--color-fill-button-icon,#efeff1)!important;flex:0 0 auto}
+.ss-farmer-link:hover,.ss-farmer-link:focus-visible{background:var(--color-background-button-text-hover,#53535f48)}
+.ss-farmer-link svg{width:20px;height:20px}
+/* Hover-to-expand floats the list over the page, so the player and chat do
+   not jump sideways, and slides it in and out. */
+html.ss-peek-open .ss-peek-column,html.ss-peek-closing .ss-peek-column{flex:0 0 5rem!important;width:5rem!important;min-width:5rem!important;max-width:5rem!important;overflow:visible!important;position:relative!important;z-index:1000!important}
+html.ss-peek-open .ss-peek-column .side-nav,html.ss-peek-closing .ss-peek-column .side-nav{position:absolute!important;top:0;left:0;height:100%;box-shadow:4px 0 16px #0006;background:var(--color-background-base,#1f1f23)}
+html.ss-peek-open .ss-peek-column .side-nav--expanded{animation:ss-peek-in .16s cubic-bezier(.2,.8,.2,1) both}
+html.ss-peek-closing .ss-peek-column .side-nav--expanded{animation:ss-peek-out .14s ease-in both}
+html.ss-chatOnLeft.ss-peek-open .ss-peek-column .side-nav,html.ss-chatOnLeft.ss-peek-closing .ss-peek-column .side-nav{left:auto!important;right:0!important;box-shadow:-4px 0 16px #0006}
+html.ss-chatOnLeft.ss-peek-open .ss-peek-column .side-nav--expanded{animation-name:ss-peek-in-right}
+html.ss-chatOnLeft.ss-peek-closing .ss-peek-column .side-nav--expanded{animation-name:ss-peek-out-right}
+@keyframes ss-peek-in{from{clip-path:inset(0 calc(100% - 5rem) 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes ss-peek-out{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 calc(100% - 5rem) 0 0)}}
+@keyframes ss-peek-in-right{from{clip-path:inset(0 0 0 calc(100% - 5rem))}to{clip-path:inset(0 0 0 0)}}
+@keyframes ss-peek-out-right{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 calc(100% - 5rem))}}
+@media(prefers-reduced-motion:reduce){html.ss-peek-open .ss-peek-column .side-nav--expanded,html.ss-peek-closing .ss-peek-column .side-nav--expanded{animation:none}}

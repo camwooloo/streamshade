@@ -139,7 +139,7 @@
     try { return new URL(link.getAttribute('href'), location.origin).pathname.match(/^\/([a-zA-Z0-9_]{1,25})\/?$/)?.[1]?.toLowerCase() || null; } catch { return null; }
   }
   function markSidebarCards() {
-    for (const link of document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card')) {
+    for (const link of document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card, .side-nav a.side-nav-card__collapsed')) {
       if (link.closest('.ss-fav-section')) continue;
       const card = link.parentElement?.closest('.side-nav-card') || link;
       // Hype train labels replace the category line; page-data.js supplies the
@@ -149,7 +149,7 @@
         if (train && !meta.hasAttribute('data-streamshade-hype')) meta.dataset.streamshadeHype = '';
         else if (!train && meta.hasAttribute('data-streamshade-hype')) { meta.removeAttribute('data-streamshade-hype'); meta.removeAttribute('data-streamshade-game'); }
       }
-      const sponsored = Boolean(link.querySelector('.side-nav-card-promoted-bottom, .side-nav-promoted-followed-card__sponsorship')) || [...link.querySelectorAll('p, span')].some(node => node.childElementCount === 0 && node.textContent.trim() === 'Sponsored');
+      const sponsored = Boolean(link.querySelector('.side-nav-card-promoted-bottom, .side-nav-promoted-followed-card__sponsorship, .side-nav-card--promoted-collapsed')) || [...link.querySelectorAll('p, span')].some(node => node.childElementCount === 0 && node.textContent.trim() === 'Sponsored');
       const wrapper = card.parentElement?.childElementCount === 1 ? card.parentElement : card;
       if (sponsored && !wrapper.hasAttribute('data-streamshade-sponsored')) wrapper.dataset.streamshadeSponsored = '';
       else if (!sponsored && wrapper.hasAttribute('data-streamshade-sponsored')) wrapper.removeAttribute('data-streamshade-sponsored');
@@ -191,7 +191,7 @@
     };
   }
   function originalLink(login) {
-    return [...document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card')].find(link => !link.closest('.ss-fav-section') && cardLogin(link) === login) || null;
+    return [...document.querySelectorAll('.side-nav a.side-nav-card__link, .side-nav a.side-nav-card, .side-nav a.side-nav-card__collapsed')].find(link => !link.closest('.ss-fav-section') && cardLogin(link) === login) || null;
   }
   async function toggleFavourite(login) {
     const { favourites: stored = [] } = await chrome.storage.local.get('favourites');

@@ -113,3 +113,9 @@ html.ss-chatOnLeft.ss-peek-closing .ss-peek-column .side-nav--expanded{animation
 @keyframes ss-peek-in-right{from{clip-path:inset(0 0 0 calc(100% - 5rem))}to{clip-path:inset(0 0 0 0)}}
 @keyframes ss-peek-out-right{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 calc(100% - 5rem))}}
 @media(prefers-reduced-motion:reduce){html.ss-peek-open .ss-peek-column .side-nav--expanded,html.ss-peek-closing .ss-peek-column .side-nav--expanded{animation:none}}
+/* Collapsed sidebar: with Stories hidden, drop their empty wrapper so the
+   channel list starts right under the expand arrow. */
+html.ss-hideStories .side-nav nav div:has(> div > button > [class*="storiesLeftNavSectionCollapsedButton"]),
+html.ss-hideStories .side-nav nav div[style*="margin-top"]:has(> [class*="storiesLeftNavSection"]){display:none!important}
+html.ss-hideStories .side-nav--collapsed .side-bar-contents{padding-top:0!important}
+html.ss-hideStories .side-nav--collapsed .collapse-toggle{margin-top:0!important}

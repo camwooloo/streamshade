@@ -135,10 +135,16 @@
       }
     }
   }
+  const noticeSelector = '.user-notice-line, [data-test-selector="user-notice-line"]';
   function markChatNotice(line) {
-    if (!line.classList?.contains('user-notice-line')) return;
-    const gift = /\bgift(?:ed|ing)?\b/i.test(line.textContent || '');
-    if (gift && line.dataset.streamshadeNotice !== 'gift') line.dataset.streamshadeNotice = 'gift';
+    if (!line.matches?.(noticeSelector) || line.hasAttribute('data-streamshade-checked')) return;
+    line.setAttribute('data-streamshade-checked', '');
+    if (!/\bgift(?:ed|ing|s)?\b/i.test(line.textContent || '')) return;
+    // Hide the whole chat row so no empty padding is left behind.
+    let row = line;
+    const log = line.closest('.chat-scrollable-area__message-container, [role="log"]');
+    if (log) while (row.parentElement && row.parentElement !== log) row = row.parentElement;
+    row.dataset.streamshadeNotice = 'gift';
   }
   function cardLogin(link) {
     try { return new URL(link.getAttribute('href'), location.origin).pathname.match(/^\/([a-zA-Z0-9_]{1,25})\/?$/)?.[1]?.toLowerCase() || null; } catch { return null; }
@@ -422,7 +428,7 @@
     if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
     markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
-    for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-notice])')) markChatNotice(line);
+    for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
   }
   const observer = new MutationObserver(records => {
     // Cache newly arrived chat text before a future moderation mutation can
@@ -433,8 +439,8 @@
       if (line) processMessage(line);
       for (const node of record.addedNodes) if (node.nodeType === 1) {
         if (node.matches(chatSelector)) processMessage(node);
-        if (node.matches('.user-notice-line')) markChatNotice(node);
-        for (const child of node.querySelectorAll('.user-notice-line')) markChatNotice(child);
+        if (node.matches(noticeSelector)) markChatNotice(node);
+        for (const child of node.querySelectorAll(noticeSelector)) markChatNotice(child);
         for (const child of node.querySelectorAll(chatSelector)) processMessage(child);
       }
     }

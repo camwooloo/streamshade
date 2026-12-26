@@ -55,7 +55,8 @@ html.ss-hideHypeTrains [data-streamshade-highlight="community_gift"],
 html.ss-hideHypeTrains [data-streamshade-highlight="promotion"],
 html.ss-hideHypeTrains [data-streamshade-highlight="community_challenge"],
 html.ss-hideHypeTrains [data-streamshade-highlight-text="hype"],
-html.ss-hideHypeTrains [data-streamshade-notice="gift"]{display:none!important}
+html.ss-hideHypeTrains [data-streamshade-notice="gift"],
+html.ss-hideHypeTrains [class*="bonusRoundCallout"]{display:none!important}
 html.ss-hideHypeTrains [data-streamshade-hype]>*{display:none!important}
 html.ss-hideHypeTrains [data-streamshade-hype]::after{content:attr(data-streamshade-game);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* Sponsored channels in the sidebar. */

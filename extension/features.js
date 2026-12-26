@@ -122,6 +122,13 @@
       if (kind) { if (card.dataset.streamshadeHighlightText !== kind) card.dataset.streamshadeHighlightText = kind; }
       else if (card.hasAttribute('data-streamshade-highlight-text')) card.removeAttribute('data-streamshade-highlight-text');
     }
+    // The rotating header above chat carries Top Gifters and the Bonus Round
+    // (promo train) pages. Hide the whole header, not one page of it.
+    for (const control of document.querySelectorAll('.chat-room__content button[aria-label="Previous leaderboard set"], .chat-room__content [class*="channelLeaderboardHeader"], .chat-room__content [data-test-selector="leaderboard-item-name-test-selector"]')) {
+      let node = control;
+      while (node.parentElement && !node.parentElement.classList.contains('chat-room__content')) node = node.parentElement;
+      if (node.parentElement && !node.querySelector('[data-a-target="chat-scroller"], .chat-scrollable-area__message-container') && node.dataset.streamshadeHighlightText !== 'hype') node.dataset.streamshadeHighlightText = 'hype';
+    }
   }
   function markChatNotice(line) {
     if (!line.classList?.contains('user-notice-line')) return;

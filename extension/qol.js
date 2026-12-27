@@ -704,7 +704,9 @@
   }
   function sortLabelMatches(value) {
     const label = extraSorts.find(item => item[0] === value)?.[1];
-    return document.getElementById('browse-sort-drop-down')?.textContent.trim() === label;
+    const node = document.querySelector('#browse-sort-drop-down > div:first-child');
+    // Our own label on the button doesn't count as Twitch following the choice.
+    return Boolean(node) && !node.hasAttribute('data-streamshade-label') && node.textContent.trim() === label;
   }
   function closeSortView() {
     sortView?.node.remove();

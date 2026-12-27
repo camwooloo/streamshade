@@ -122,18 +122,29 @@
       if (kind) { if (card.dataset.streamshadeHighlightText !== kind) card.dataset.streamshadeHighlightText = kind; }
       else if (card.hasAttribute('data-streamshade-highlight-text')) card.removeAttribute('data-streamshade-highlight-text');
     }
-    // The rotating header above chat carries Top Gifters and the Bonus Round
-    // (promo train) pages. Hide the whole header, not one page of it.
-    for (const control of document.querySelectorAll('.chat-room__content button[aria-label="Previous leaderboard set"], .chat-room__content [class*="channelLeaderboardHeader"], .chat-room__content [data-test-selector="leaderboard-item-name-test-selector"]')) {
-      let node = control;
-      while (node.parentElement && !node.parentElement.classList.contains('chat-room__content')) node = node.parentElement;
-      if (node.parentElement && !node.querySelector('[data-a-target="chat-scroller"], .chat-scrollable-area__message-container') && node.dataset.streamshadeHighlightText !== 'hype') node.dataset.streamshadeHighlightText = 'hype';
+    // The header above chat rotates Top Gifters, the Bonus Round (promo
+    // train) and a gift-sub ticker. Hide that whole header, never the chat
+    // list, input or highlight stack.
+    for (const content of document.querySelectorAll('.chat-room__content')) {
+      for (const node of content.children) {
+        if (node.querySelector('[data-a-target="chat-scroller"], .chat-scrollable-area__message-container, .chat-input, [data-a-target="chat-input"], .community-highlight-stack__card') || node.matches('.chat-input, [class*="chat-room__"]')) continue;
+        const text = (node.textContent || '').replace(/\s+/g, ' ');
+        const promo = Boolean(node.querySelector('button[aria-label="Previous leaderboard set"], [class*="channelLeaderboard"], [data-test-selector="leaderboard-item-name-test-selector"], [class*="ticker--"]')) || trainPattern.test(text) || /\bbonus round\b|\bgift subs\b|\btop gifters\b/i.test(text);
+        if (promo && node.dataset.streamshadeHighlightText !== 'hype') node.dataset.streamshadeHighlightText = 'hype';
+        else if (!promo && node.dataset.streamshadeHighlightText === 'hype') node.removeAttribute('data-streamshade-highlight-text');
+      }
     }
   }
+  const noticeSelector = '.user-notice-line, [data-test-selector="user-notice-line"]';
   function markChatNotice(line) {
-    if (!line.classList?.contains('user-notice-line')) return;
-    const gift = /\bgift(?:ed|ing)?\b/i.test(line.textContent || '');
-    if (gift && line.dataset.streamshadeNotice !== 'gift') line.dataset.streamshadeNotice = 'gift';
+    if (!line.matches?.(noticeSelector) || line.hasAttribute('data-streamshade-checked')) return;
+    line.setAttribute('data-streamshade-checked', '');
+    if (!/\bgift(?:ed|ing|s)?\b/i.test(line.textContent || '')) return;
+    // Hide the whole chat row so no empty padding is left behind.
+    let row = line;
+    const log = line.closest('.chat-scrollable-area__message-container, [role="log"]');
+    if (log) while (row.parentElement && row.parentElement !== log) row = row.parentElement;
+    row.dataset.streamshadeNotice = 'gift';
   }
   function cardLogin(link) {
     try { return new URL(link.getAttribute('href'), location.origin).pathname.match(/^\/([a-zA-Z0-9_]{1,25})\/?$/)?.[1]?.toLowerCase() || null; } catch { return null; }
@@ -186,7 +197,8 @@
       avatar: link.querySelector('.side-nav-card__avatar img, img.tw-image-avatar')?.src || '',
       meta: meta?.hasAttribute('data-streamshade-hype') && settings.hideHypeTrains ? meta.dataset.streamshadeGame || '' : (meta?.getAttribute('title') || meta?.textContent || '').trim(),
       hype: Boolean(meta?.hasAttribute('data-streamshade-hype')),
-      live: Boolean(link.querySelector('.tw-channel-status-indicator')),
+      // Collapsed cards have no dot, only screen-reader text such as "Live, Chess".
+      live: Boolean(link.querySelector('.tw-channel-status-indicator')) || [...link.querySelectorAll('p')].some(node => /^live\b/i.test(node.textContent.trim())),
       viewers
     };
   }
@@ -417,7 +429,7 @@
     if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
     markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
-    for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-notice])')) markChatNotice(line);
+    for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
   }
   const observer = new MutationObserver(records => {
     // Cache newly arrived chat text before a future moderation mutation can
@@ -428,8 +440,8 @@
       if (line) processMessage(line);
       for (const node of record.addedNodes) if (node.nodeType === 1) {
         if (node.matches(chatSelector)) processMessage(node);
-        if (node.matches('.user-notice-line')) markChatNotice(node);
-        for (const child of node.querySelectorAll('.user-notice-line')) markChatNotice(child);
+        if (node.matches(noticeSelector)) markChatNotice(node);
+        for (const child of node.querySelectorAll(noticeSelector)) markChatNotice(child);
         for (const child of node.querySelectorAll(chatSelector)) processMessage(child);
       }
     }

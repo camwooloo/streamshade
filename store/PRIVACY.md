@@ -12,6 +12,8 @@ Applies to Streamshade version 0.4.0. Last updated: 27 December 2026.
 
 Streamshade runs on supported Twitch pages to provide the features you enable. It processes Twitch playback playlists, stream URLs, playback tokens, and existing Twitch authorization/device/session headers to request alternative playback. Those values remain in page/worker memory and are sent only to Twitch's playback services as required for that feature. By default, alternative streams during an ad break are requested as a signed-out viewer: without your authorization, integrity or session headers, and with a separate random device identifier. On replay (VOD) pages, Twitch's client-side ad requests are blocked locally. Streamshade does not ask for your Twitch password.
 
+Optional sidebar and chat clean-up features read the Twitch page you are viewing (for example, highlight types and the category behind a hype-train label) to decide what to hide. That information stays in page memory. The optional Twitch Farmer button is a plain link to camwooloo.com; nothing is sent unless you click it.
+
 Optional uptime display reads visible stream-card metadata or requests stream start times from Twitch using the channel login. Channel identifiers and start times are cached temporarily in page memory.
 
 This handling includes Twitch channel usernames, device/session identifiers, authentication information, current Twitch page and stream-resource URLs, website content, and network activity needed for the viewing features. No general browsing-history log, keystroke logger, location tracking, health-data feature, or financial-data feature is provided. Streamshade does not access your email or private-message inboxes.
@@ -22,7 +24,7 @@ Automatic bonus claiming, when enabled, clicks the available Twitch channel-poin
 
 ## What is stored locally
 
-The extension stores preferences, first-run setup timestamps/completion, and aggregate counts of detected ad breaks and observed bonus claims in this browser's extension storage. It does not store a history of visited channels, chat messages, session headers, passwords, or playback tokens there.
+The extension stores preferences, the favourite channels you star (channel login, display name and Twitch avatar URL), first-run setup timestamps/completion, and aggregate counts of detected ad breaks and observed bonus claims in this browser's extension storage. It does not store a history of visited channels, chat messages, session headers, passwords, or playback tokens there.
 
 ## Sharing and network requests
 

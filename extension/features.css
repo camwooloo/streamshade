@@ -82,7 +82,7 @@ html.ss-favouriteChannels .side-nav-card__link:has(.ss-fav-star--floating){posit
 html.ss-favouriteChannels [data-streamshade-favourite]{display:none!important}
 html:not(.ss-favouriteChannels) .ss-fav-section,html:not(.ss-favouriteChannels) .ss-fav-star{display:none!important}
 .ss-fav-section{display:block;padding-bottom:4px}
-.ss-fav-heading{margin:0;padding:10px 10px 5px;font-size:var(--font-size-6,14px);font-weight:600;line-height:1.2;color:var(--color-text-base,#efeff1)}
+.ss-fav-heading{margin:0;padding:10px 10px 5px;font-size:14px;font-weight:600;line-height:1.4;color:var(--color-text-base,#efeff1)}
 .ss-fav-card{display:flex;align-items:center;gap:10px;height:42px;padding:5px 10px;color:var(--color-text-base,#efeff1)!important;text-decoration:none!important;box-sizing:border-box}
 .ss-fav-card:hover{background:var(--color-background-interactable-hover,#53535f3d)}
 .ss-fav-avatar{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--color-background-alt-2,#26262c);font:600 13px/1 system-ui}
@@ -90,9 +90,9 @@ html:not(.ss-favouriteChannels) .ss-fav-section,html:not(.ss-favouriteChannels) 
 .ss-fav-card--offline .ss-fav-avatar{filter:grayscale(1);opacity:.6}
 .ss-fav-copy{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
 .ss-fav-name,.ss-fav-meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ss-fav-name{font-size:var(--font-size-5,14px);font-weight:600;line-height:1.2}
-.ss-fav-meta{font-size:var(--font-size-6,13px);line-height:1.2;color:var(--color-text-alt-2,#adadb8)}
-.ss-fav-status{display:flex;align-items:center;gap:5px;align-self:flex-start;margin-top:2px;font-size:var(--font-size-6,13px);color:var(--color-text-base,#efeff1)}
+.ss-fav-name{font-size:14px;font-weight:600;line-height:1.1}
+.ss-fav-meta{font-size:14px;line-height:1.4;color:var(--color-text-alt-2,#adadb8)}
+.ss-fav-status{display:flex;align-items:center;gap:5px;align-self:flex-start;margin-top:2px;font-size:14px;color:var(--color-text-base,#efeff1)}
 .ss-fav-dot{display:block;width:8px;height:8px;border-radius:50%;background:var(--color-fill-live,#eb0400)}
 .side-nav--collapsed .ss-fav-heading,.side-nav--collapsed .ss-fav-copy,.side-nav--collapsed .ss-fav-status{display:none!important}
 .side-nav--collapsed .ss-fav-card{justify-content:center;padding:6px 0}

@@ -197,7 +197,8 @@
       avatar: link.querySelector('.side-nav-card__avatar img, img.tw-image-avatar')?.src || '',
       meta: meta?.hasAttribute('data-streamshade-hype') && settings.hideHypeTrains ? meta.dataset.streamshadeGame || '' : (meta?.getAttribute('title') || meta?.textContent || '').trim(),
       hype: Boolean(meta?.hasAttribute('data-streamshade-hype')),
-      live: Boolean(link.querySelector('.tw-channel-status-indicator')),
+      // Collapsed cards have no dot, only screen-reader text such as "Live, Chess".
+      live: Boolean(link.querySelector('.tw-channel-status-indicator')) || [...link.querySelectorAll('p')].some(node => /^live\b/i.test(node.textContent.trim())),
       viewers
     };
   }

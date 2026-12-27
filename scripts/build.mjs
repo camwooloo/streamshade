@@ -2,13 +2,13 @@ import './adapt-vaft.mjs';
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import { DEFAULTS } from '../extension/shared.js';
+import { DEFAULTS, HOME_DEFAULTS } from '../extension/shared.js';
 const root = path.resolve('dist/streamshade');
 const workspace = path.resolve('.');
 if (root !== path.join(workspace, 'dist', 'streamshade') || !root.startsWith(workspace + path.sep)) throw new Error('Invalid generated output path');
 await rm(root, { recursive: true, force: true });
 await mkdir(root, { recursive: true });
-await writeFile('extension/config.js', `// Generated from shared.js\nglobalThis.StreamshadeDefaults = Object.freeze(${JSON.stringify(DEFAULTS)});\n`);
+await writeFile('extension/config.js', `// Generated from shared.js\nglobalThis.StreamshadeDefaults = Object.freeze(${JSON.stringify(DEFAULTS)});\nglobalThis.StreamshadeHomeDefaults = Object.freeze(${JSON.stringify(HOME_DEFAULTS)});\n`);
 await mkdir('extension/fonts', { recursive: true });
 for (const [family, filename] of [
   ['manrope', 'manrope-latin-400-normal.woff2'],

@@ -75,7 +75,7 @@ try {
   await welcome.screenshot({ path: 'artifacts/onboarding-welcome.png', animations: 'disabled' });
   assert.ok(await welcome.locator('.topbar .github-link .lucide-github').isVisible());
   const exposed = await welcome.locator('[data-choice]').evaluateAll(inputs => inputs.map(input => input.dataset.choice));
-  assert.deepEqual([...exposed, 'mode'].sort(), Object.keys(DEFAULTS).sort(), 'Onboarding must include every preference');
+  assert.deepEqual([...exposed, 'mode', 'experimentalHome'].sort(), Object.keys(DEFAULTS).sort(), 'Onboarding must include every preference (the experimental home page has its own)');
   await welcome.locator('#setup-next').click(); // Playback
   await welcome.locator('input[name="mode"][value="swap"]').check();
   await welcome.locator('#setup-next').click(); // Extras
@@ -101,7 +101,7 @@ try {
   }
   for (let i=0;i<6;i++) await welcome.locator('#setup-next').click(); // Review
   await welcome.screenshot({path:'artifacts/onboarding-review-mobile.png',fullPage:true,animations:'disabled'});
-  assert.equal(await welcome.locator('#setup-review dt').count(), Object.keys(DEFAULTS).length);
+  assert.equal(await welcome.locator('#setup-review dt').count(), Object.keys(DEFAULTS).length - 1, 'every setting except the experimental home page, which has its own onboarding');
   assert.ok((await welcome.locator('#setup-review').innerText()).includes('Strikethrough'));
   assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('settings')).settings.mode), 'adaptive', 'Draft must not save before Finish');
   await welcome.locator('#setup-back').click();
@@ -119,6 +119,27 @@ try {
   const master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,FRAME-RATE=60,CODECS="avc1.64002A,mp4a.40.2"\nhttps://video-edge.ttvnw.net/1080.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,FRAME-RATE=30,CODECS="avc1.64001f,mp4a.40.2"\nhttps://video-edge.ttvnw.net/360.m3u8';
   const ad = '#EXTM3U\n#EXT-X-DATERANGE:ID="stitched-ad",X-TV-TWITCH-AD-POD-POSITION="MIDROLL"\n#EXTINF:2.0,ad\nhttps://video-edge.ttvnw.net/ad.ts';
   const clean = '#EXTM3U\n#EXTINF:2.0,live\nhttps://video-edge.ttvnw.net/live.ts';
+  const hoursAgo = hours => new Date(Date.now() - hours * 3600000).toISOString();
+  const homeUser = (login, viewers, game, hours, title) => ({ login, displayName: login[0].toUpperCase() + login.slice(1), profileImageURL: `https://static-cdn.jtvnw.net/user/${login}.png`, stream: { title, createdAt: hoursAgo(hours), viewersCount: viewers, previewImageURL: `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-640x360.jpg`, game: { displayName: game, name: game } } });
+  const homeFixture = op => {
+    if (op.operationName === 'StreamshadeHomeFollowed') return { data: { currentUser: { login: 'viewer', followedLiveUsers: { edges: [homeUser('alpha', 5200, 'Ironvale', 2, 'Any% attempts'), homeUser('beta', 300, 'Neon Drift', 1, 'Time trials'), homeUser('gamma', 80, 'Starfall Tactics', 3, 'Blind run, part 6'), homeUser('delta', 900, 'Music', 0.2, 'Late night jazz'), homeUser('epsilon', 50, 'Cozy Acres', 4, 'Harvest day 41'), homeUser('eta', 20, 'Ironvale', 6, 'Hardcore run')].map(node => ({ node })) } } } };
+    if (op.operationName === 'StreamshadeHomeFavourites') return { data: { users: op.variables.logins.map(login => login === 'gamma' ? homeUser('gamma', 80, 'Starfall Tactics', 3, 'Blind run, part 6') : { login, displayName: 'Zed', profileImageURL: '', stream: null, lastBroadcast: { startedAt: hoursAgo(9) } }) } };
+    if (op.operationName === 'StreamshadeHomeDrops') return { data: { currentUser: { dropCampaigns: [{ id: 'c1', name: 'Season 4 Ember Cloak', status: 'ACTIVE', endAt: new Date(Date.now() + 3 * 86400000).toISOString(), game: { displayName: 'Ironvale', name: 'Ironvale' } }, { id: 'old', name: 'Expired', status: 'EXPIRED', endAt: hoursAgo(5), game: { displayName: 'Old', name: 'Old' } }] } } };
+    if (op.operationName === 'StreamshadeHomeInventory') return { data: { currentUser: { inventory: { dropCampaignsInProgress: [{ id: 'c1', timeBasedDrops: [{ requiredMinutesWatched: 120, self: { currentMinutesWatched: 60 } }, { requiredMinutesWatched: 120, self: { currentMinutesWatched: 0 } }] }] } } } };
+    if (op.operationName === 'StreamshadeHomeDropStreams') return { data: { game: { streams: { edges: [
+      { node: { title: 'Biggest stream', createdAt: hoursAgo(2), viewersCount: 40000, previewImageURL: '', broadcaster: { login: 'bigshow', displayName: 'BigShow', profileImageURL: '' }, freeformTags: [] } },
+      { node: { title: 'Any% attempts', createdAt: hoursAgo(2), viewersCount: 5200, previewImageURL: '', broadcaster: { login: 'alpha', displayName: 'Alpha', profileImageURL: '' }, freeformTags: [] } },
+      { node: { title: 'Drops all day', createdAt: hoursAgo(3), viewersCount: 10, previewImageURL: '', broadcaster: { login: 'ironvaleradio', displayName: 'IronvaleRadio', profileImageURL: '' }, freeformTags: [{ name: '247' }] } }
+    ] } } } };
+    if (op.operationName === 'StreamshadeHomeCategories') return { data: { games: { edges: [['Just Chatting', 'just-chatting', 300000], ['Ironvale', 'ironvale', 120000], ['Neon Drift', 'neon-drift', 50000]].map(([displayName, slug, viewersCount]) => ({ node: { name: displayName, slug, displayName, viewersCount, boxArtURL: `https://static-cdn.jtvnw.net/ttv-boxart/${slug}-144x192.jpg` } })) } } };
+    if (op.operationName === 'StreamshadeHomeSchedule') return { data: { currentUser: { follows: { edges: [
+      { node: { login: 'zed', displayName: 'Zed', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 2 * 3600000).toISOString(), title: 'Morning run', categories: [{ displayName: 'Ironvale' }] }] } } } },
+      { node: { login: 'theta', displayName: 'Theta', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 40 * 60000).toISOString(), title: 'Ranked', categories: [] }] } } } },
+      { node: { login: 'iota', displayName: 'Iota', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 5 * 86400000).toISOString(), title: 'Too far', categories: [] }] } } } },
+      { node: { login: 'alpha', displayName: 'Alpha', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 3600000).toISOString(), title: 'Already live', categories: [] }] } } } }
+    ] } } } };
+    return { errors: [{ message: 'unknown' }] };
+  };
   let isAd = true;
   let tokenTypes = [];
   let otherGql = 0;
@@ -126,6 +147,7 @@ try {
   await context.route('https://gql.twitch.tv/gql', async route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     const body = route.request().postDataJSON();
+    if (Array.isArray(body) && body[0]?.operationName?.startsWith('StreamshadeHome')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(homeFixture)) });
     if (Array.isArray(body)) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(() => ({ data: { user: { stream: { createdAt: new Date(Date.now() - 3661000).toISOString() } } } }))) });
     // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
     if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
@@ -213,24 +235,29 @@ try {
   // live accounts or modifying a real channel's chat.
   await twitch.evaluate(() => {
     const host = document.createElement('div'); host.id = 'appearance-fixture';
-    host.innerHTML = `<nav class="top-nav"><button data-a-target="top-nav-get-bits-button">Get Bits</button><div class="top-nav__prime">Prime crown</div><a href="/turbo">Try Turbo 1 month</a><button id="turbo-trial"><span>Try 1-Month Ad-Free</span></button><button id="inbox">Inbox</button></nav><p id="chat-turbo-mention">Try 1-Month Ad-Free</p>
-    <div class="side-nav side-nav--collapsed" style="width:50px;height:150px"><button data-a-target="side-nav-expand-button">Expand</button><div class="side-nav-section" id="followed"><h3>Followed Channels</h3></div><div class="side-nav-section" id="suggested"><h3>Suggested Channels</h3></div><div class="side-nav-section" id="viewers"><h3>Viewers Also Watch</h3></div><div class="side-nav-section" id="categories"><h3>Recommended Categories</h3></div><div data-a-target="stories-section" id="stories">Stories</div></div>
+    host.innerHTML = `<a href="/tester" data-a-target="preview-card-image-link" style="display:block;position:relative;width:250px;height:140px">Stream card</a><nav class="top-nav"><div class="top-nav__menu"><div></div><div></div><div><div id="nav-row"><div id="shouts-wrap"><div><button aria-label="Shouts" id="shouts"><svg><path d="m13 17 9 5V2l-9 5H4a2 2 0 0 0-2 2v6"/></svg></button></div></div><div id="user-item"><button data-a-target="user-menu-toggle">Me</button></div></div></div></div><button data-a-target="top-nav-get-bits-button">Get Bits</button><div class="top-nav__prime">Prime crown</div><a href="/turbo">Try Turbo 1 month</a><button id="turbo-trial"><span>Try 1-Month Ad-Free</span></button><button id="inbox">Inbox</button></nav><p id="chat-turbo-mention">Try 1-Month Ad-Free</p>
+    <div class="side-nav side-nav--collapsed" style="width:50px;position:relative;z-index:10;background:#fff"><button data-a-target="side-nav-expand-button">Expand</button><div class="side-nav-section" id="followed"><h3>Followed Channels</h3><div id="followed-list"><div><div class="side-nav-card"><a class="side-nav-card__link" href="/alpha"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/alpha.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="Alpha">Alpha</p></div><div class="side-nav-card__metadata"><p title="Chess">Chess</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div><div><div class="side-nav-card"><a class="side-nav-card__link" href="/vegas"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/vegas.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="vegas">vegas</p></div><div class="side-nav-card__metadata"><p title="Marvel Rivals">Marvel Rivals</p></div><div class="side-nav-card-promoted-bottom"><p>Sponsored</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div><div><div class="side-nav-card"><a class="side-nav-card__link" href="/valk"><div class="side-nav-card__avatar"><img src="https://static-cdn.jtvnw.net/jtv_user_pictures/valk.png" alt=""></div><div data-a-target="side-nav-card-metadata"><div class="side-nav-card__title"><p data-a-target="side-nav-title" title="Valkyrae">Valkyrae</p></div><div class="side-nav-card__metadata"><p title="Hype Train • Level 8">Hype Train • Level 8</p></div></div><div class="side-nav-card__live-status" data-a-target="side-nav-live-status"><div><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><p>Live</p><div><span aria-hidden="true">1.2K</span><p>1.2K viewers</p></div></div></div></a></div></div></div><div class="side-nav-show-more-toggle__button"><button data-a-target="side-nav-show-more-button">Show More</button></div></div><div class="side-nav-section" id="suggested"><h3>Suggested Channels</h3></div><div class="side-nav-section" id="viewers"><h3>Viewers Also Watch</h3></div><div class="side-nav-section" id="categories"><h3>Recommended Categories</h3></div><div data-a-target="stories-section" id="stories">Stories</div></div>
     <div class="chat-scrollable-area"><div class="chat-scrollable-area__message-container"><div class="chat-line__message" data-id="msg-one"><span class="text-fragment">Before moderation</span></div><div class="chat-line__message"><span class="text-fragment">Second message</span></div></div></div>
-    <a href="/tester" data-a-target="preview-card-image-link" style="display:block;position:relative;width:250px;height:140px">Stream card</a>
-    <div class="channel-root__right-column" style="position:fixed;right:0;width:340px;height:200px">Chat</div><div class="channel-root__main">Player column</div><div class="twilight-main"></div>`;
+    <div class="channel-root__right-column" style="position:fixed;right:0;width:340px;height:200px"><div class="chat-shell"><div id="turbo-chat-banner"><div><button><div style="background-image:url(https://static.twitchcdn.net/assets/turbo-ads-upsell-background.svg)"><p>Go Ad-Free on Every Stream with Turbo</p></div></button></div></div><div class="stream-chat"><div class="stream-chat-header" id="chat-header">Stream Chat</div><section class="chat-room"><div class="community-highlight-stack__card" id="bonus-card">Bonus Round - Level 9 4 rewards unlocked</div><div class="community-highlight-stack__card" id="poll-card">Poll: best map?</div><div class="community-highlight-stack__card" id="shoutout-card">Shoutout Follow Tester to be notified when they are live!</div><div class="user-notice-line" id="gift-notice">Someone is gifting 5 Tier 1 Subs</div><div class="user-notice-line" id="sub-notice">Someone subscribed for 3 months</div></section></div></div></div><div class="channel-root__main">Player column</div><div class="twilight-main"></div>`;
     document.body.append(host);
     host.querySelector('.side-nav').addEventListener('click', event => {
-      const button = event.target.closest('button'); if (!button) return;
+      const button = event.target.closest('[data-a-target="side-nav-expand-button"], [data-a-target="side-nav-collapse-button"]'); if (!button) return;
       const nav = host.querySelector('.side-nav');
       const collapsed = nav.classList.toggle('side-nav--collapsed');
       nav.classList.toggle('side-nav--expanded', !collapsed);
       button.dataset.aTarget = collapsed ? 'side-nav-expand-button' : 'side-nav-collapse-button';
       nav.style.width = collapsed ? '50px' : '240px';
     });
+    let more = 0;
+    host.querySelector('[data-a-target="side-nav-show-more-button"]').addEventListener('click', () => {
+      more++;
+      host.querySelector('#followed-list').insertAdjacentHTML('beforeend', `<div><div class="side-nav-card"><a class="side-nav-card__link" href="/extra${more}"><div data-a-target="side-nav-card-metadata"><p data-a-target="side-nav-title" title="Extra ${more}">Extra ${more}</p></div><div data-a-target="side-nav-live-status"><div class="tw-channel-status-indicator" style="width:8px;height:8px;background:red;border-radius:50%"></div><div><span aria-hidden="true">10</span></div></div></a></div></div>`);
+      if (more === 3) host.querySelector('.side-nav-show-more-toggle__button').remove();
+    });
   });
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideBits: true, hidePrime: true, hideTurbo: true, sidebarHover: true, showUptime: true, chatOnLeft: true, deletedStyle: 'dimmed' } }); });
   await twitch.waitForFunction(() => document.documentElement.classList.contains('ss-hideBits'));
-  for (const selector of ['[data-a-target="top-nav-get-bits-button"]', '.top-nav__prime', '.top-nav a', '#suggested', '#viewers', '#categories', '#stories']) assert.ok(await twitch.locator(selector).isHidden(), `${selector} should be hidden`);
+  for (const selector of ['[data-a-target="top-nav-get-bits-button"]', '.top-nav__prime', '.top-nav a[href="/turbo"]', '#suggested', '#viewers', '#categories', '#stories']) assert.ok(await twitch.locator(selector).isHidden(), `${selector} should be hidden`);
   assert.ok(await twitch.locator('#followed').isVisible());
   await twitch.waitForFunction(() => getComputedStyle(document.querySelector('#turbo-trial')).display === 'none');
   assert.ok(await twitch.locator('#inbox').isVisible()); assert.ok(await twitch.locator('#chat-turbo-mention').isVisible());
@@ -244,6 +271,47 @@ try {
   assert.equal(await twitch.locator('.channel-root__right-column').evaluate(node => getComputedStyle(node).left), '0px');
   await twitch.waitForFunction(() => document.querySelector('.ss-uptime')?.textContent.startsWith('LIVE 1:01:'), { timeout: 15000 });
   results.push('Bits, Prime, Turbo and selected recommendation sections hide while followed channels remain; hover opens/closes the sidebar; chat moves left; uptime uses a mocked Twitch start time.');
+  // Turbo banner above chat, Shouts, hype/gift cards and notices, sponsored channels.
+  await twitch.waitForFunction(() => getComputedStyle(document.querySelector('#turbo-chat-banner')).display === 'none');
+  assert.ok(await twitch.locator('#chat-header').isVisible());
+  assert.ok(await twitch.locator('#poll-card').isVisible());
+  assert.ok(await twitch.locator('#bonus-card').isVisible(), 'hype cards stay until the option is on');
+  assert.ok(await twitch.locator('#shouts').isVisible());
+  await twitch.waitForFunction(() => getComputedStyle(document.querySelector('[href="/vegas"]').closest('.side-nav-card').parentElement).display === 'none');
+  await twitch.waitForFunction(() => document.querySelector('.top-nav__menu .ss-farmer-link')?.href === 'https://camwooloo.com/projects/twitch-farmer');
+  assert.equal(await twitch.evaluate(() => document.querySelector('#nav-row').firstElementChild.className), 'ss-farmer-link');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, chatOnLeft: false, hideShoutouts: true, hideHypeTrains: true, hideViewerCounts: true, showAllFollowed: true, sidebarHover: false } }); });
+  await twitch.waitForFunction(() => document.documentElement.classList.contains('ss-hideHypeTrains'));
+  for (const selector of ['#bonus-card', '#shoutout-card', '#gift-notice', '#shouts-wrap']) await twitch.waitForFunction(selector => getComputedStyle(document.querySelector(selector)).display === 'none', selector);
+  for (const selector of ['#poll-card', '#sub-notice', '#user-item', '#chat-header']) assert.ok(await twitch.locator(selector).isVisible(), `${selector} should stay visible`);
+  const hypeMeta = twitch.locator('[href="/valk"] .side-nav-card__metadata');
+  await twitch.waitForFunction(() => document.querySelector('[href="/valk"] .side-nav-card__metadata').hasAttribute('data-streamshade-hype'));
+  assert.ok(await hypeMeta.locator('p').isHidden());
+  results.push('Turbo banner above chat, Shouts, hype/gift/Bonus Round cards, gift notices and sponsored sidebar channels hide; polls, sub notices and chat stay; farm button opens Twitch Farmer.');
+  // Expand the sidebar for followed-channel features.
+  await twitch.locator('[data-a-target="side-nav-expand-button"]').click();
+  await twitch.waitForFunction(() => document.querySelectorAll('#followed-list .side-nav-card').length === 6, null, { timeout: 8000 });
+  assert.ok(await twitch.locator('.side-nav-show-more-toggle__button').count() === 0);
+  assert.ok(await twitch.locator('[href="/alpha"] .tw-channel-status-indicator').isVisible());
+  assert.ok(await twitch.locator('[href="/alpha"] [data-a-target="side-nav-live-status"] span[aria-hidden]').isHidden());
+  results.push('Show all keeps pressing Show More until every followed channel is loaded; viewer counts collapse to the live dot.');
+  await twitch.locator('[href="/alpha"]').hover();
+  const star = twitch.locator('[href="/alpha"] .ss-fav-star');
+  await star.waitFor({ state: 'visible' });
+  assert.ok(await twitch.locator('[href="/alpha"] .tw-channel-status-indicator').isHidden(), 'star replaces the live dot on hover');
+  const urlBefore = twitch.url();
+  await star.click();
+  await twitch.waitForFunction(() => document.querySelector('.ss-fav-section .ss-fav-card[data-login="alpha"]'));
+  assert.equal(twitch.url(), urlBefore, 'clicking the star must not follow the channel link');
+  assert.equal(await twitch.evaluate(() => document.querySelector('.ss-fav-section').nextElementSibling.id), 'followed');
+  assert.equal(await twitch.locator('.ss-fav-section .ss-fav-name').textContent(), 'Alpha');
+  assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isHidden(), 'favourite leaves the followed list');
+  assert.deepEqual(await worker.evaluate(async () => (await chrome.storage.local.get('favourites')).favourites.map(item => item.login)), ['alpha']);
+  await twitch.locator('.ss-fav-card[data-login="alpha"]').hover();
+  await twitch.locator('.ss-fav-card[data-login="alpha"] .ss-fav-star').click();
+  await twitch.waitForFunction(() => !document.querySelector('.ss-fav-section'));
+  assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isVisible());
+  results.push('Hovering a channel swaps its live dot for a star; starring pins it in a Favourite Channels section at the top without opening the channel, and unstarring returns it.');
   await twitch.evaluate(() => {
     const line = document.querySelector('[data-id="msg-one"]');
     line.innerHTML = '<span data-a-target="chat-deleted-message-placeholder">Message deleted</span>';
@@ -279,6 +347,100 @@ try {
   assert.equal(paused, 1, JSON.stringify(errors));
   await home.close();
   results.push('Front-page carousel autoplay is paused once per source; manual replay and ordinary videos are left alone.');
+
+  // Experimental Watch wall home page.
+  await context.route('https://static-cdn.jtvnw.net/**', route => { const hue = [...route.request().url()].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 360; route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="hsl(${hue} 45% 30%)"/><circle cx="200" cy="360" r="120" fill="hsl(${hue} 45% 45%)"/></svg>` }); });
+  await context.unroute('https://www.twitch.tv/');
+  await context.route('https://www.twitch.tv/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body style="margin:0;background:#0e0e10;color:#efeff1;font-family:system-ui"><div style="display:flex"><nav class="side-nav" style="width:240px"><div class="side-nav-section" id="followed"><h2>Followed Channels</h2><a class="side-nav-card__link" href="/beta">Beta</a><a class="side-nav-card__link" href="/alpha">Alpha</a><a class="side-nav-card__link" href="/eta">Eta</a></div></nav><main class="twilight-main" style="flex:1"><div class="root-scrollable__wrapper"><div class="front-page-carousel" id="carousel">Recommended carousel</div><div id="shelf">Live channels we think you’ll like</div></div></main></div></body></html>' }));
+  await worker.evaluate(async defaults => chrome.storage.local.set({ settings: { ...defaults, experimentalHome: true, hideViewerCounts: true }, favourites: [{ login: 'gamma', name: 'Gamma', avatar: '' }, { login: 'zed', name: 'Zed', avatar: '' }] }), DEFAULTS);
+  const wall = await context.newPage();
+  wall.on('pageerror', error => errors.push(error.message));
+  await wall.setViewportSize({ width: 1440, height: 1000 });
+  await wall.goto('https://www.twitch.tv/');
+  await wall.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-tile').length === 4 && document.querySelector('#ss-home .ss-home-drop'));
+  assert.ok(await wall.locator('#carousel').isHidden(), 'recommended carousel is hidden');
+  assert.ok(await wall.locator('#shelf').isHidden(), 'recommended shelves are hidden');
+  // Favourites first, then sidebar order (re-sorts as soon as the sidebar section is recognised).
+  await wall.waitForFunction(() => [...document.querySelectorAll('#ss-home .ss-home-tile')].map(tile => tile.dataset.login).join() === 'gamma,beta,alpha,eta');
+  assert.equal(await wall.locator('#ss-home .ss-home-tile').first().locator('.ss-home-star').count(), 1);
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-section--also .ss-home-row a', rows => rows.map(row => row.dataset.login)), ['delta', 'epsilon'], 'channels outside the sidebar follow by viewers');
+  assert.equal(await wall.locator('#ss-home .ss-home-count').count(), 0, 'viewer counts hidden when the sidebar hides them');
+  assert.ok((await wall.locator('#ss-home .ss-home-row--offline').innerText()).includes('Zed'));
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-drop-channel', links => links.map(link => link.dataset.login)), ['ironvaleradio', 'alpha', 'bigshow'], '24/7 first, then followed');
+  assert.equal(await wall.locator('#ss-home .ss-home-drop-channel').first().locator('.ss-home-badge').innerText(), '24/7');
+  assert.equal(await wall.locator('#ss-home .ss-home-bar').getAttribute('aria-valuenow'), '25');
+  assert.equal(await wall.locator('#ss-home .ss-home-drop').count(), 1, 'expired campaigns are left out');
+  await wall.evaluate(() => document.fonts.ready);
+  await wall.screenshot({ path: 'artifacts/home-wall.png', animations: 'disabled' });
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-category strong', nodes => nodes.map(node => node.textContent)), ['Just Chatting', 'Ironvale', 'Neon Drift']);
+  assert.equal(await wall.locator('#ss-home .ss-home-category').first().getAttribute('href'), '/directory/category/just-chatting');
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-section--schedule .ss-home-row', rows => rows.map(row => row.querySelector('a').dataset.login)), ['theta', 'zed'], 'schedule: soonest first, within 36h, not already live');
+  await wall.locator('#ss-home .ss-home-tab', { hasText: 'Just started' }).click();
+  await wall.waitForFunction(() => [...document.querySelectorAll('#ss-home .ss-home-section--schedule .ss-home-row a')].map(a => a.dataset.login).join() === 'delta');
+  results.push('Home page shows top categories by viewers, a schedule of followed channels going live soon, and a Just started filter.');
+  // Watch together.
+  await context.route(/^https:\/\/(player\.twitch\.tv\/|www\.twitch\.tv\/embed\/)/, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="background:#222"></body>' }));
+  await wall.locator('#ss-home .ss-home-tile[data-login="gamma"]').hover();
+  await wall.locator('#ss-home .ss-home-tile[data-login="gamma"] .ss-home-add').click();
+  await wall.locator('#ss-home .ss-home-tile[data-login="beta"]').hover();
+  await wall.locator('#ss-home .ss-home-tile[data-login="beta"] .ss-home-add').click();
+  await wall.locator('#ss-home .ss-home-link--primary', { hasText: 'Watch together (2)' }).click();
+  await wall.locator('#ss-together').waitFor();
+  assert.deepEqual(await wall.$$eval('#ss-together .ss-together-player', frames => frames.map(frame => new URL(frame.src).searchParams.get('channel') + ':' + new URL(frame.src).searchParams.get('muted'))), ['gamma:false', 'beta:true'], 'only the first stream starts with sound');
+  assert.match(await wall.locator('#ss-together .ss-together-chat').getAttribute('src'), /\/embed\/gamma\/chat/);
+  await wall.screenshot({ path: 'artifacts/home-together.png', animations: 'disabled' });
+  await wall.keyboard.press('Escape');
+  await wall.waitForFunction(() => !document.querySelector('#ss-together'));
+  results.push('Watch together opens picked channels side by side with one chat, only the first unmuted, and closes with Escape.');
+  // Customise: tile count, layout and sections, saved per browser.
+  await wall.locator('#ss-home .ss-home-link', { hasText: 'Customise' }).click();
+  await wall.locator('.ss-home-customise select').selectOption('2');
+  await wall.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-section--wall .ss-home-tile').length === 2);
+  await wall.locator('.ss-home-customise label', { hasText: 'Shelves' }).click();
+  await wall.waitForFunction(() => document.querySelector('#ss-home .ss-home-body--shelves .ss-home-wall--small'));
+  await wall.locator('.ss-home-customise label', { hasText: 'Top categories' }).click();
+  await wall.waitForFunction(() => !document.querySelector('#ss-home .ss-home-section--categories'));
+  assert.ok(await wall.locator('#carousel').isHidden());
+  await wall.locator('.ss-home-customise label', { hasText: 'Twitch recommendations' }).click();
+  await wall.waitForFunction(() => document.documentElement.classList.contains('ss-home-recs'));
+  assert.ok(await wall.locator('#carousel').isVisible(), 'recommendations come back below when switched on');
+  assert.ok(await wall.locator('#ss-home').isVisible());
+  const savedHome = await worker.evaluate(async () => (await chrome.storage.local.get('home')).home);
+  assert.equal(savedHome.tiles, 2); assert.equal(savedHome.layout, 'shelves'); assert.equal(savedHome.sections.categories, false); assert.equal(savedHome.sections.recommended, true);
+  await wall.screenshot({ path: 'artifacts/home-customise.png', animations: 'disabled' });
+  await wall.locator('.ss-home-customise button', { hasText: 'Reset to default' }).click();
+  await wall.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-section--wall .ss-home-tile').length === 4 && !document.documentElement.classList.contains('ss-home-recs'));
+  await wall.locator('#ss-home .ss-home-link', { hasText: 'Done' }).click();
+  results.push('Customise switches layout and tile count, hides sections, brings Twitch recommendations back only when asked, saves the choice and resets to default.');
+  await wall.locator('#ss-home .ss-home-tile[data-login="beta"] .ss-home-title').click();
+  await wall.waitForFunction(() => location.pathname === '/beta');
+  await wall.waitForFunction(() => !document.querySelector('#ss-home'));
+  await wall.goBack();
+  await wall.waitForFunction(() => document.querySelector('#ss-home .ss-home-tile'));
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimentalHome: false } }); });
+  await wall.waitForFunction(() => !document.querySelector('#ss-home') && !document.documentElement.classList.contains('ss-home-active'));
+  assert.ok(await wall.locator('#carousel').isVisible());
+  await wall.close();
+  results.push('Experimental home page hides the recommended front page, puts live favourites on the wall then followed channels in sidebar order, lists offline favourites, ranks 24/7 drop channels first, navigates in-app, and restores Twitch when switched off.');
+  const intro = await context.newPage();
+  intro.on('pageerror', error => errors.push(error.message));
+  await intro.goto(`chrome-extension://${id}/ui/home.html`);
+  await intro.locator('.layout-cards label', { hasText: 'Compact' }).click();
+  await intro.locator('#tiles').selectOption('6');
+  await intro.locator('.pick-section', { hasText: 'Drops' }).locator('input').uncheck();
+  assert.ok(!await intro.locator('.pick-section', { hasText: 'Twitch recommendations' }).locator('input').isChecked(), 'recommendations off by default');
+  await intro.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Saved'));
+  const pickedHome = await worker.evaluate(async () => (await chrome.storage.local.get('home')).home);
+  assert.equal(pickedHome.layout, 'compact'); assert.equal(pickedHome.tiles, 6); assert.equal(pickedHome.sections.drops, false);
+  await intro.locator('#turn-on').click();
+  await intro.waitForFunction(() => document.querySelector('#status-title').textContent === 'The new home page is on');
+  assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('settings')).settings.experimentalHome), true);
+  await intro.evaluate(() => document.fonts.ready);
+  await intro.screenshot({ path: 'artifacts/home-intro.png', fullPage: true, animations: 'disabled' });
+  await intro.locator('#turn-off').click();
+  await intro.waitForFunction(() => document.querySelector('#status-title').textContent === 'The new home page is off');
+  await intro.close();
+  results.push('New home page onboarding lets you pick a layout, tile count and sections, and turns the experimental home page on and off.');
 
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, enabled: false } }); });
   await twitch.waitForFunction(() => window.StreamshadeEnabled === false);

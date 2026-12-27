@@ -73,6 +73,16 @@ try {
   await popup.locator('#home-section-drops').evaluate(input => { if (!input.checked) input.click(); input.click(); });
   await popup.waitForFunction(async () => { const { home } = await chrome.storage.local.get('home'); return home?.tiles === window.__tiles && home.sections.drops === false; });
   await worker.evaluate(() => chrome.storage.local.remove('home'));
+  // Background, accent and logo are in the popup too, as well as in the top-bar menu on Twitch.
+  const { APPEARANCE_DEFAULTS } = await import('../extension/shared.js');
+  assert.deepEqual(await popup.locator('[data-appearance]').evaluateAll(inputs => inputs.map(input => input.dataset.appearance).sort()), Object.keys(APPEARANCE_DEFAULTS).sort(), 'Popup must expose every appearance choice');
+  await popup.locator('#group-appearance').evaluate(group => { group.open = true; });
+  await popup.selectOption('#look-background', 'oled');
+  await popup.selectOption('#look-accent', 'mint');
+  await popup.waitForFunction(async () => { const { appearance } = await chrome.storage.local.get('appearance'); return appearance?.background === 'oled' && appearance.accent === 'mint'; });
+  await popup.locator('#look-reset').click();
+  await popup.waitForFunction(async () => { const { appearance } = await chrome.storage.local.get('appearance'); return appearance?.background === 'twitch' && appearance.accent === 'twitch'; });
+  await worker.evaluate(() => chrome.storage.local.remove('appearance'));
   await popup.locator('#group-player > summary').click();
   await popup.locator('#preferredQuality').selectOption('720');
   await popup.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Saved'));

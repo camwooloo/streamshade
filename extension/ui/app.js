@@ -80,7 +80,7 @@ if (isPopup) {
     details.className = 'popup-group'; details.id = `group-${section.id}`;
     const summary = document.createElement('summary');
     const label = (section.querySelector('.eyebrow')?.textContent || '').replace(/^\d+\s*\/\s*/, '').split('/')[0].trim();
-    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting]').length}</small>${icon('chevron')}`;
+    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting], [data-appearance]').length}</small>${icon('chevron')}`;
     details.append(summary, section.querySelector('.settings-list'));
     section.replaceWith(details);
   }

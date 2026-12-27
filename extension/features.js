@@ -300,7 +300,7 @@
     if (!followed?.parentElement) return;
     const parent = followed.parentElement;
     const collapsed = Boolean(sidebarCollapsed());
-    const signature = JSON.stringify([collapsed, place, followedGames]);
+    const signature = JSON.stringify([collapsed, place, settings.hideViewerCounts, followedGames]);
     const before = place === 'top' ? followed : null;
     const placed = existing && existing.parentElement === parent && (before ? existing.nextElementSibling === before : !existing.nextElementSibling);
     if (placed && signature === gamesSignature) return;
@@ -321,7 +321,8 @@
         else art.textContent = game.name.slice(0, 1).toUpperCase();
         const copy = document.createElement('span'); copy.className = 'ss-fav-copy';
         const name = document.createElement('span'); name.className = 'ss-fav-name'; name.textContent = game.name;
-        const meta = document.createElement('span'); meta.className = 'ss-fav-meta'; meta.textContent = game.viewers ? `${compactCount(game.viewers)} watching` : 'No one live';
+        const meta = document.createElement('span'); meta.className = 'ss-fav-meta'; // "Hide viewer counts" covers these too: say Live instead of the number.
+        meta.textContent = !game.viewers ? 'No one live' : settings.hideViewerCounts ? 'Live' : `${compactCount(game.viewers)} watching`;
         copy.append(name, meta);
         link.append(art, copy);
         return link;
@@ -649,8 +650,8 @@
       // New page parts, but not chat traffic or Streamshade's own elements.
       if (!pageChanged && record.type === 'childList' && record.addedNodes.length) {
         const target = record.target.nodeType === 1 ? record.target : null;
-        if (target && !target.closest(chatLog) && !target.closest('.ss-fav-section, .ss-farmer-link, .ss-fav-star')) {
-          for (const node of record.addedNodes) if (node.nodeType === 1 && !(node.classList.contains('ss-fav-section') || node.classList.contains('ss-fav-star') || node.classList.contains('ss-farmer-link') || node.classList.contains('ss-uptime'))) { pageChanged = true; break; }
+        if (target && !target.closest(chatLog) && !target.closest('.ss-fav-section, .ss-cat-section, .ss-farmer-link, .ss-fav-star, .ss-preview')) {
+          for (const node of record.addedNodes) if (node.nodeType === 1 && !(node.classList.contains('ss-fav-section') || node.classList.contains('ss-cat-section') || node.classList.contains('ss-preview') || node.classList.contains('ss-fav-star') || node.classList.contains('ss-farmer-link') || node.classList.contains('ss-uptime'))) { pageChanged = true; break; }
         }
       }
       const parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;

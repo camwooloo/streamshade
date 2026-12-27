@@ -16,7 +16,7 @@ export function personalization(toggle, icon) {
     `<label class="setting-row select-row" for="followedCategories"><span class="setting-icon">${icon('screen')}</span><span class="setting-copy"><strong>Followed categories</strong><span>List the games and categories you follow in the sidebar, with how many people are watching.</span></span><select id="followedCategories" data-setting="followedCategories" aria-label="Followed categories in the sidebar"><option value="bottom">Bottom of the sidebar</option><option value="top">Top of the sidebar</option><option value="off">Off</option></select></label>` +
     toggle('steadySidebar', 'Keep sidebar icons in place', 'Channel pictures stay in exactly the same spot when the sidebar opens and closes.', 'arrow') +
     toggle('showAllFollowed', 'Always show all followed channels', 'Open the full followed list without pressing Show More.', 'arrow') +
-    toggle('hideViewerCounts', 'Hide sidebar viewer counts', 'Show just the red live dot next to each channel.', 'screen') +
+    toggle('hideViewerCounts', 'Hide sidebar viewer counts', 'Show just the red live dot next to each channel, and "Live" instead of the number on followed categories.', 'screen') +
     toggle('hideSidebarScrollbar', 'Hide the sidebar scrollbar', 'A cleaner channel list. Scrolling still works normally.', 'sliders') +
     toggle('hideSponsored', 'Hide sponsored channels', 'Remove channels marked Sponsored from the sidebar.', 'screen') +
     toggle('hideStories', 'Hide Stories', 'Remove Stories from the sidebar and Following page.', 'screen') +

@@ -34,7 +34,6 @@ export const CHOICES = Object.freeze({
   followedCategories: ['top', 'bottom', 'off']
 });
 export const TEXT_LIMITS = Object.freeze({ chatHighlightWords: 600, chatHideWords: 600, chatHideUsers: 600, hiddenChannels: 1200, hiddenCategories: 600 });
-// The first-run setup covers the essentials; these extras live in the popup and settings page.
 // Settings that first-run setup leaves out. Setup now walks through every
 // group, so this is empty; keep it for anything added later.
 export const ADVANCED_KEYS = Object.freeze([]);

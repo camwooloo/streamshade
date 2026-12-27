@@ -69,6 +69,19 @@
     }
   }
   setInterval(() => { if (tagging) tagPage(); }, 1000);
+  // Tag highlight cards as Twitch adds them, before they are painted, so a
+  // hidden hype train or shoutout never flashes up or nudges chat down.
+  let tagQueued = false;
+  new MutationObserver(records => {
+    if (!tagging || tagQueued) return;
+    for (const record of records) for (const node of record.type === 'attributes' ? [record.target] : record.addedNodes) {
+      if (node.nodeType === 1 && (node.hasAttribute('data-streamshade-hype') || node.matches('.community-highlight-stack__card, .community-highlight, .side-nav-card__metadata') || node.querySelector('.community-highlight-stack__card, .community-highlight'))) {
+        tagQueued = true;
+        queueMicrotask(() => { tagQueued = false; try { tagPage(); } catch {} });
+        return;
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-streamshade-hype'] });
   window.addEventListener('message', async event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:content') return;
     if (event.data.type === 'settings') {

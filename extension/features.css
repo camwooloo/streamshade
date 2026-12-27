@@ -124,3 +124,6 @@ html.ss-hideStories .side-nav--collapsed .collapse-toggle{margin-top:0!important
 html.ss-hideSidebarScrollbar .side-nav .scrollable-area,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper{scrollbar-width:none!important}
 html.ss-hideSidebarScrollbar .side-nav .scrollable-area::-webkit-scrollbar,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper::-webkit-scrollbar{display:none!important}
 html.ss-hideSidebarScrollbar .side-nav .simplebar-track,html.ss-hideSidebarScrollbar .side-nav .os-scrollbar{visibility:hidden!important}
+/* Smoother loading: hold the player's space under the stream title until
+   Twitch sets its own margin (the rule stops matching as soon as it does). */
+.ss-reserve-info:not([style*="margin-top"]){margin-top:var(--ss-player-height,0px)!important}

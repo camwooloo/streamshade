@@ -524,6 +524,31 @@ try {
   assert.deepEqual(await browse.evaluate(() => ['card1', 'card2', 'card3'].map(id => getComputedStyle(document.getElementById(id)).display === 'none')), [false, true, true]);
   await browse.close();
   results.push('Quality-of-life helpers filter and highlight chat, brighten dark names, add player buttons, save screenshots, run the sleep timer, set preferred quality and hide chosen channels and categories.');
+  // Smoother loading: parts Twitch adds late are hidden, placed and given room
+  // before the browser paints them, not on the next one-second pass.
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideSuggestedChannels: true, hideTurbo: true, showFarmerLink: true, hideSponsored: true, screenshotButton: true } }); });
+  await context.route('https://www.twitch.tv/smooth_fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html class="tw-root--theme-dark"><body><div id="app"></div></body></html>' }));
+  const smooth = await context.newPage();
+  smooth.on('pageerror', error => errors.push(error.message));
+  await smooth.goto('https://www.twitch.tv/smooth_fixture');
+  await smooth.waitForFunction(() => document.documentElement.classList.contains('ss-hideSuggestedChannels'));
+  // Settings classes are cached so the next load has them before storage is read.
+  assert.ok(await smooth.evaluate(() => JSON.parse(localStorage.getItem('streamshade:classes')).includes('ss-hideSuggestedChannels')));
+  const sameFrame = await smooth.evaluate(async () => {
+    document.getElementById('app').innerHTML = `<nav class="top-nav" data-a-target="top-nav-container"><div class="top-nav__menu"><div><div><button data-a-target="user-menu-toggle">me</button></div><div><button id="turbo">Try Turbo</button></div></div></div></nav>
+      <div class="side-nav"><div class="side-nav-section" id="rec"><h2>Recommended Channels</h2><a class="side-nav-card" href="/someone">x</a></div>
+        <div class="side-nav-section" id="followed"><h2>Followed Channels</h2><div><div class="side-nav-card" id="sponsored"><a class="side-nav-card__link" href="/brand"><span class="side-nav-card-promoted-bottom">Sponsored</span></a></div></div></div></div>
+      <div class="channel-root channel-root--live"><div class="channel-root__main--with-chat" style="position:relative;display:flow-root;width:640px"><div class="channel-root__player" style="position:absolute;top:0;width:640px;height:360px"><div data-a-target="video-player"><video></video><div class="player-controls__right-control-group"><button>T</button></div></div></div><div class="channel-root__info" id="info" style="min-height: 0px;">Title</div></div></div>`;
+    // Mutation callbacks run in this microtask checkpoint, before any paint.
+    await Promise.resolve(); await Promise.resolve();
+    const hidden = id => getComputedStyle(document.getElementById(id)).display === 'none';
+    return { rec: hidden('rec'), turbo: hidden('turbo'), sponsored: hidden('sponsored'), farmer: Boolean(document.querySelector('.ss-farmer-link')), buttons: document.querySelectorAll('.player-controls__right-control-group .ss-player-button').length, infoTop: Math.round(document.getElementById('info').getBoundingClientRect().top - document.querySelector('.channel-root__player').getBoundingClientRect().top) };
+  });
+  assert.deepEqual({ ...sameFrame, buttons: sameFrame.buttons > 0 }, { rec: true, turbo: true, sponsored: true, farmer: true, buttons: true, infoTop: 360 }, JSON.stringify(sameFrame));
+  // Once Twitch sets its own margin, that value wins.
+  assert.equal(await smooth.evaluate(() => { const info = document.getElementById('info'); info.style.marginTop = '300px'; return Math.round(info.getBoundingClientRect().top - document.querySelector('.channel-root__player').getBoundingClientRect().top); }), 300);
+  await smooth.close();
+  results.push('Smoother loading hides switched-off parts, adds Streamshade buttons and holds the player\'s space in the same frame Twitch adds them, and caches settings for the next load.');
   // Drops: claims only fully earned, unclaimed, unlocked drops, with the headers Twitch's page sent.
   await context.route('https://www.twitch.tv/drops/inventory', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Drops</main></body></html>' }));
   const claimsBefore = (await worker.evaluate(async () => (await chrome.storage.local.get('stats')).stats)).claims;

@@ -5,6 +5,6 @@ Small promo tile field: Small-Promo-Tile-440x280.png
 Marquee promo tile field: Marquee-Promo-Tile-1400x560.png
 
 All seven files are 24-bit RGB PNGs with no transparency, at the exact requested sizes.
-Screenshots use the actual v1.0.0 extension with default preferences and zero counters in a separate test profile. No Twitch account, chats, or private user data are shown. Screenshots 01 and 03 show the actual Watch wall home page and favourites sidebar on a mock Twitch page with made-up channels. Screenshot 02 combines the actual popup with explanatory artwork. Promo tiles use the original Streamshade artwork and actual popup.
+Screenshots use the actual v1.1.0 extension with default preferences and zero counters in a separate test profile. No Twitch account, chats, or private user data are shown. Screenshots 01 and 03 show the actual Watch wall home page and favourites sidebar on a mock Twitch page with made-up channels. Screenshot 02 combines the actual popup with explanatory artwork. Promo tiles use the original Streamshade artwork and actual popup.
 
 The marquee tile is optional. The five screenshots fill the maximum allowed slots.

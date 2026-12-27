@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   chatTimestamps: false, chatFontSize: 'default', hideChatBadges: false, hideChatHighlights: false,
   readableNames: true, chatNotes: false, hideChatExtras: false, hideChatBits: false,
   // Browse, VODs, alerts and sync
-  hiddenChannels: '', hiddenCategories: '',
+  hiddenChannels: '', hiddenCategories: '', categorySorts: true,
   vodResume: false, vodSpeedControl: true, hideVodLengths: false,
   liveNotifications: false, liveBadge: false, syncSettings: false
 });

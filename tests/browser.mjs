@@ -189,6 +189,7 @@ try {
   };
   let isAd = true;
   let tokenTypes = [];
+  const sortRequests = [];
   let otherGql = 0;
   let playlistCounts = new Map();
   const dropRequests = [];
@@ -207,6 +208,11 @@ try {
     const body = route.request().postDataJSON();
     if (Array.isArray(body) && /^Streamshade(Home|FollowedGames)/.test(body[0]?.operationName || '')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(homeFixture)) });
     if (Array.isArray(body)) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(() => ({ data: { user: { stream: { createdAt: new Date(Date.now() - 3661000).toISOString() } } } }))) });
+    if (typeof body.query === 'string' && body.query.startsWith('query StreamshadeSort')) {
+      sortRequests.push(body.variables);
+      const edges = Array.from({ length: 3 }, (_, i) => ({ cursor: `c${i}`, node: { id: String(i), title: `Small stream ${i}`, viewersCount: i, createdAt: new Date(Date.now() - 600000).toISOString(), previewImageURL: 'https://static-cdn.jtvnw.net/previews-ttv/fixture.jpg', broadcaster: { login: i === 1 ? 'hidden_one' : `small_${i}`, displayName: `Small${i}`, profileImageURL: '' } } }));
+      return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { game: { streams: { edges, pageInfo: { hasNextPage: false } } } } }) });
+    }
     if (body.operationName === 'StreamshadeDrops' || body.operationName === 'DropsPage_ClaimDropRewards' || body.operationName === 'PageWarmup') return dropsRoute(route, body);
     // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
     if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
@@ -555,6 +561,28 @@ try {
   await browse.waitForFunction(() => document.querySelector('#card2').hasAttribute('data-streamshade-hidden'));
   assert.deepEqual(await browse.evaluate(() => ['card1', 'card2', 'card3'].map(id => getComputedStyle(document.getElementById(id)).display === 'none')), [false, true, true]);
   await browse.close();
+  // Categories where Twitch's sort menu lacks low-to-high and recently started get them back.
+  await context.route('https://www.twitch.tv/directory/category/just-chatting*', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><button id="browse-sort-drop-down" role="combobox"><div>Recommended For You</div></button>
+    <ul id="browse-sort-drop-down-list"><li id="browse-sort-drop-down-opt0" role="option" aria-selected="true"><div><div>Recommended For You</div></div></li><li id="browse-sort-drop-down-opt1" role="option" aria-selected="false"><div><div>Viewers (High to Low)</div></div></li></ul>
+    <div class="tw-tower" id="tower"><div data-target="directory-first-item"><article><a data-a-target="preview-card-image-link" href="/big_one">x</a></article></div></div>` }));
+  const sortPage = await context.newPage();
+  sortPage.on('pageerror', error => errors.push(error.message));
+  await sortPage.goto('https://www.twitch.tv/directory/category/just-chatting');
+  await sortPage.locator('li[data-streamshade-sort="VIEWER_COUNT_ASC"]').waitFor({ state: 'attached' });
+  assert.deepEqual(await sortPage.locator('li[role="option"], li[data-streamshade-sort]').evaluateAll(items => items.map(item => item.textContent.trim())), ['Recommended For You', 'Viewers (High to Low)', 'Viewers (Low to High)', 'Recently Started']);
+  await sortPage.locator('li[data-streamshade-sort="VIEWER_COUNT_ASC"]').click();
+  await sortPage.locator('.ss-sort-card').first().waitFor();
+  assert.equal(new URL(sortPage.url()).searchParams.get('sort'), 'VIEWER_COUNT_ASC');
+  assert.equal(await sortPage.locator('#tower').isVisible(), false, "Twitch's own list is replaced");
+  assert.deepEqual(await sortPage.locator('.ss-sort-card').evaluateAll(cards => cards.map(card => card.getAttribute('href'))), ['/small_0', '/small_2'], 'Hidden channels stay hidden');
+  await sortPage.waitForFunction(() => document.querySelector('#browse-sort-drop-down > div').textContent === 'Viewers (Low to High)');
+  assert.deepEqual(sortRequests.at(-1), { slug: 'just-chatting', sort: 'VIEWER_COUNT_ASC', after: null });
+  await sortPage.locator('#browse-sort-drop-down-opt0').click();
+  await sortPage.waitForFunction(() => !document.querySelector('.ss-sort-view'));
+  assert.equal(await sortPage.locator('#tower').isVisible(), true);
+  assert.equal(await sortPage.locator('#browse-sort-drop-down > div').textContent(), 'Recommended For You');
+  await sortPage.close();
+  results.push('Categories missing low-to-high and recently started sorting get both options back, with streams from Twitch, hidden channels respected and a clean switch back.');
   results.push('Quality-of-life helpers filter and highlight chat, brighten dark names, add player buttons, save screenshots, run the sleep timer, set preferred quality and hide chosen channels and categories.');
   // Drops: claims only fully earned, unclaimed, unlocked drops, with the headers Twitch's page sent.
   await context.route('https://www.twitch.tv/drops/inventory', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Drops</main></body></html>' }));

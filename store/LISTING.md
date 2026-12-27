@@ -39,7 +39,7 @@ Provide a customizable Twitch viewing experience by reducing playback interrupti
 
 ## Permission justification
 
-`storage`: stores viewing preferences, setup completion, and aggregate ad-break/bonus counters locally. Does not persist browsing history, chat messages, credentials, or playback tokens.
+`storage`: stores viewing preferences, starred favourite channels, setup completion, and aggregate ad-break/bonus counters locally. Does not persist browsing history, chat messages, credentials, or playback tokens.
 
 Twitch content-script access: runs on www.twitch.tv, player.twitch.tv, and m.twitch.tv to apply the selected player and interface features. No all-sites access is requested.
 

@@ -10,6 +10,7 @@ export function personalization(toggle, icon) {
     toggle('favouriteChannels', 'Favourite channels', 'Hover a channel and click the star to pin it in a Favourite Channels section at the top.', 'spark') +
     toggle('showAllFollowed', 'Always show all followed channels', 'Open the full followed list without pressing Show More.', 'arrow') +
     toggle('hideViewerCounts', 'Hide sidebar viewer counts', 'Show just the red live dot next to each channel.', 'screen') +
+    toggle('hideSidebarScrollbar', 'Hide the sidebar scrollbar', 'A cleaner channel list. Scrolling still works normally.', 'sliders') +
     toggle('hideSponsored', 'Hide sponsored channels', 'Remove channels marked Sponsored from the sidebar.', 'screen') +
     toggle('hideStories', 'Hide Stories', 'Remove Stories from the sidebar and Following page.', 'screen') +
     toggle('hideViewersAlsoWatch', 'Hide “Viewers Also Watch”', 'Clear the extra recommendations from the sidebar.', 'screen') +

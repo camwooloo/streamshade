@@ -4,6 +4,8 @@ Validated on 2026-09-12. This file distinguishes automated fixtures from a live 
 
 ## Results
 
+Version 0.4.0: the browser suite adds fixtures for favourite channels, show-all followed, hidden viewer counts, Streamer Shouts, hype-train/gift/Bonus Round cards, gift notices, sponsored channels, the Turbo banner above chat and the Twitch Farmer button. These features were also checked on a signed-in live Twitch page by injecting the content scripts (favourites, star click without navigation, in-app navigation from a favourite, hover peek, Shouts, sponsored, Bonus Round ticker, gift notices, collapsed-sidebar gap). Hype-train sidebar labels were not live at the time, so that one is fixture-tested only.
+
 Version 0.3.0: all 16 unit tests (13 engine tests now driving the real worker fetch path against VAFT v230) and the browser suite pass, including the blob-worker ad replacement, mute mode and protection-off fixtures. Real Twitch ad breaks are not yet verified.
 
 Version 0.2.1: all 14 unit tests and the browser suite pass. Added checks that onboarding exposes every key in the settings schema, retains choices through Back, saves every section only on Finish, and displays GitHub links with Lucide SVGs. Settings navigation follows programmatic/manual scroll position in both directions, native section-link jumps, and the bottom of the page. Geometry checks confirm the sidebar navigation does not overlap its supporting text and fits short windows. The browser suite isolates onboarding choices from subsequent playback and appearance fixtures.

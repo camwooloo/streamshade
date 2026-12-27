@@ -5,7 +5,7 @@ export const DEFAULTS = Object.freeze({
   chatOnLeft: false, deletedStyle: 'dimmed', pauseFeatured: true,
   hideBits: false, hidePrime: false, hideTurbo: true, sidebarHover: false,
   showAllFollowed: false, hideViewerCounts: false, favouriteChannels: true, hideSponsored: true,
-  hideShoutouts: false, hideHypeTrains: false, showFarmerLink: true, hideSidebarScrollbar: true, steadySidebar: true,
+  hideShoutouts: false, hideHypeTrains: false, showFarmerLink: true, hideSidebarScrollbar: true, steadySidebar: true, followedCategories: 'bottom',
   experimentalHome: false,
   // Player
   catchUpLive: true, preferredQuality: 'off', autoRecover: true, autoTheatre: false, channelVolume: false,
@@ -27,7 +27,8 @@ export const CHOICES = Object.freeze({
   mode: MODES,
   deletedStyle: ['native', 'hidden', 'dimmed', 'strikethrough', 'keep'],
   preferredQuality: ['off', 'source', '1080', '720', '480', '360', '160'],
-  chatFontSize: ['default', '12', '13', '14', '15', '16', '18', '20']
+  chatFontSize: ['default', '12', '13', '14', '15', '16', '18', '20'],
+  followedCategories: ['top', 'bottom', 'off']
 });
 export const TEXT_LIMITS = Object.freeze({ chatHighlightWords: 600, chatHideWords: 600, chatHideUsers: 600, hiddenChannels: 1200, hiddenCategories: 600 });
 // The first-run setup covers the essentials; these extras live in the popup and settings page.

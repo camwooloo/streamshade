@@ -20,6 +20,9 @@
   let favouriteSignature = '';
   let expandClicks = 0;
   let expandTimer;
+  let followedGames = null;
+  let gamesAsked = 0;
+  let gamesSignature = '';
 
   function applySettings() {
     root = document.documentElement;
@@ -222,7 +225,10 @@
     const nav = sidebar;
     const existing = document.querySelector('.ss-fav-section');
     if (!nav || !settings.enabled || !settings.favouriteChannels || !favourites.length) { existing?.remove(); favouriteSignature = ''; return; }
-    const anchor = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section');
+    const followedSection = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section:not(.ss-fav-section):not(.ss-cat-section)');
+    const categories = nav.querySelector('.ss-cat-section');
+    // Favourites stay first when followed categories sit at the top too.
+    const anchor = categories && categories.nextElementSibling === followedSection ? categories : followedSection;
     if (!anchor) return;
     const collapsed = Boolean(sidebarCollapsed());
     const items = favourites.map((item, order) => {
@@ -264,6 +270,68 @@
     section.replaceChildren(heading, ...cards);
     if (section.nextElementSibling !== anchor) anchor.before(section);
   }
+  // Followed categories come from page-data.js, which shares the request with
+  // the home page and caches it for five minutes.
+  function askFollowedGames() {
+    if (!sidebar || !settings.enabled || settings.followedCategories === 'off' || Date.now() - gamesAsked < 300000) return;
+    gamesAsked = Date.now();
+    window.postMessage({ source: 'streamshade:content', type: 'followed-games' }, location.origin);
+  }
+  function compactCount(value) {
+    if (value >= 1e6) return `${(value / 1e6).toFixed(value >= 1e7 ? 0 : 1).replace(/\.0$/, '')}M`;
+    if (value >= 1e3) return `${(value / 1e3).toFixed(value >= 1e5 ? 0 : 1).replace(/\.0$/, '')}K`;
+    return String(value);
+  }
+  function renderCategories() {
+    const nav = sidebar;
+    const existing = document.querySelector('.ss-cat-section');
+    const place = settings.followedCategories;
+    if (!nav || !settings.enabled || place === 'off' || !followedGames?.length) { existing?.remove(); gamesSignature = ''; return; }
+    const followed = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section:not(.ss-fav-section):not(.ss-cat-section)');
+    if (!followed?.parentElement) return;
+    const parent = followed.parentElement;
+    const collapsed = Boolean(sidebarCollapsed());
+    const signature = JSON.stringify([collapsed, place, followedGames]);
+    const before = place === 'top' ? followed : null;
+    const placed = existing && existing.parentElement === parent && (before ? existing.nextElementSibling === before : !existing.nextElementSibling);
+    if (placed && signature === gamesSignature) return;
+    const section = existing || document.createElement('div');
+    if (signature !== gamesSignature) {
+      gamesSignature = signature;
+      section.className = 'ss-cat-section side-nav-section';
+      section.setAttribute('role', 'group'); section.setAttribute('aria-label', 'Followed Categories');
+      const heading = document.createElement('h3'); heading.className = 'ss-fav-heading ss-cat-heading';
+      heading.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Followed Categories</span>';
+      const cards = followedGames.map(game => {
+        const link = document.createElement('a');
+        link.className = `ss-fav-card ss-cat-card${game.viewers ? '' : ' ss-fav-card--offline'}`;
+        link.href = `/directory/category/${encodeURIComponent(game.slug)}`;
+        link.title = collapsed ? game.name : '';
+        const art = document.createElement('span'); art.className = 'ss-cat-art';
+        if (game.art) { const img = document.createElement('img'); img.src = game.art; img.alt = ''; img.loading = 'lazy'; art.append(img); }
+        else art.textContent = game.name.slice(0, 1).toUpperCase();
+        const copy = document.createElement('span'); copy.className = 'ss-fav-copy';
+        const name = document.createElement('span'); name.className = 'ss-fav-name'; name.textContent = game.name;
+        const meta = document.createElement('span'); meta.className = 'ss-fav-meta'; meta.textContent = game.viewers ? `${compactCount(game.viewers)} watching` : 'No one live';
+        copy.append(name, meta);
+        link.append(art, copy);
+        return link;
+      });
+      section.replaceChildren(heading, ...cards);
+    }
+    if (before) parent.insertBefore(section, before); else parent.append(section);
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:followed-games') return;
+    const games = event.data.games;
+    // A refusal keeps what we had and asks again in a minute.
+    if (!Array.isArray(games)) { gamesAsked = Date.now() - 240000; return; }
+    followedGames = games.filter(game => game && typeof game.name === 'string' && typeof game.slug === 'string' && /^[\w-]{1,80}$/.test(game.slug)).slice(0, 50).map(game => ({
+      name: game.name.slice(0, 80), slug: game.slug, viewers: Number.isFinite(game.viewers) && game.viewers > 0 ? Math.floor(game.viewers) : 0,
+      art: typeof game.art === 'string' && /^https:\/\/static-cdn\.jtvnw\.net\//.test(game.art) ? game.art : ''
+    }));
+    renderCategories();
+  });
   function expandFollowed() {
     if (!settings.enabled || !settings.showAllFollowed || !sidebar || sidebarCollapsed()) return;
     const button = sidebar.querySelector('[data-streamshade-section="followed"] [data-a-target="side-nav-show-more-button"]');
@@ -436,7 +504,7 @@
   function scan() {
     if (!document.documentElement) return;
     if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
-    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
+    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); askFollowedGames(); renderCategories(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
     for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
   }
@@ -465,6 +533,6 @@
   chrome.storage.local.get(['settings', 'favourites']).then(({ settings: value, favourites: stored }) => { settings = { ...defaults, ...value }; favourites = validFavourites(stored); if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true }); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.favourites) { favourites = validFavourites(changes.favourites.newValue); favouriteSignature = ''; if (!changes.settings) scan(); }
-    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; applySettings(); }
+    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; gamesSignature = ''; applySettings(); }
   });
 })();

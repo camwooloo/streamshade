@@ -698,7 +698,11 @@
           setUrlSort(value);
           button.click();
           openSortView(value);
-        } else if (sortView) { closeSortView(); setUrlSort(null); }
+        } else if (sortView) {
+          const label = document.querySelector('#browse-sort-drop-down [data-streamshade-label]');
+          if (label) label.dataset.streamshadeLabel = option.textContent.trim();
+          closeSortView(); setUrlSort(null);
+        }
       }, true);
     }
   }
@@ -711,7 +715,13 @@
   function closeSortView() {
     sortView?.node.remove();
     sortView?.tower?.removeAttribute('data-streamshade-replaced');
-    document.querySelector('#browse-sort-drop-down [data-streamshade-label]')?.removeAttribute('data-streamshade-label');
+    const label = document.querySelector('#browse-sort-drop-down [data-streamshade-label]');
+    if (label) {
+      // Put Twitch's own choice back on the button, from its menu if it changed.
+      const chosen = [...document.querySelectorAll('li[id^="browse-sort-drop-down-opt"][aria-selected="true"]')].find(option => !option.hasAttribute('data-streamshade-sort'));
+      label.textContent = chosen?.textContent.trim() || label.dataset.streamshadeLabel || label.textContent;
+      label.removeAttribute('data-streamshade-label');
+    }
     sortView = null;
   }
   function openSortView(value) {
@@ -795,7 +805,10 @@
     // Twitch's button still shows its own choice, so show ours on it.
     const label = document.querySelector('#browse-sort-drop-down > div:first-child');
     const text = extraSorts.find(item => item[0] === wanted)[1];
-    if (label && label.textContent !== text) { label.textContent = text; label.setAttribute('data-streamshade-label', ''); }
+    if (label && label.textContent !== text) {
+      if (!label.hasAttribute('data-streamshade-label')) label.setAttribute('data-streamshade-label', label.textContent);
+      label.textContent = text;
+    }
   }
 
   // ---- Settings and the main loop -------------------------------------------

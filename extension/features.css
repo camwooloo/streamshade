@@ -130,9 +130,10 @@ html.ss-hideStories .side-nav--collapsed .collapse-toggle{margin-top:0!important
 html.ss-steadySidebar .side-nav .collapse-toggle{margin-top:0!important}
 html.ss-steadySidebar .side-nav--expanded .side-bar-contents{padding-top:0!important}
 html.ss-steadySidebar .side-nav--expanded .side-nav__title{height:40px!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;display:flex!important;align-items:center!important;box-sizing:border-box!important}
-html.ss-steadySidebar .side-nav .side-nav-section .side-nav-header,html.ss-steadySidebar .side-nav .followed-side-nav-header{min-height:36px!important;height:36px!important;box-sizing:border-box!important;padding-top:0!important;padding-bottom:0!important;display:flex!important;align-items:center!important}
+html.ss-steadySidebar .side-nav .side-nav-section .side-nav-header,html.ss-steadySidebar .side-nav .followed-side-nav-header{min-height:36px!important;height:36px!important;box-sizing:border-box!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;display:flex!important;align-items:center!important}
 html.ss-steadySidebar .side-nav--collapsed .side-nav-section .side-nav-header{justify-content:center!important}
 html.ss-steadySidebar .side-nav--expanded a.side-nav-card__link{height:45px!important;padding-top:0!important;padding-bottom:0!important;padding-left:6px!important;box-sizing:border-box!important;align-items:center!important}
+html.ss-steadySidebar .side-nav--collapsed .side-nav-card__link__tooltip-arrow{position:absolute!important}
 html.ss-steadySidebar .side-nav--collapsed a.side-nav-card,html.ss-steadySidebar .side-nav--collapsed a.side-nav-card__collapsed{display:flex!important;align-items:center!important;justify-content:center!important;height:45px!important;width:100%!important;padding:0!important;box-sizing:border-box!important}
 /* Sidebar channel list scrolls without a visible scrollbar. */
 html.ss-hideSidebarScrollbar .side-nav .scrollable-area,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper{scrollbar-width:none!important}

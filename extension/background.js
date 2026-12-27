@@ -15,6 +15,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 let writeQueue = Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!sender.tab || !/^https:\/\/(www|player|m)\.twitch\.tv\//.test(sender.url || '')) return;
+  if (message?.type === 'open-options') { chrome.runtime.openOptionsPage(); return; }
   if (message?.type === 'open-home-intro') { chrome.tabs.create({ url: chrome.runtime.getURL('ui/home.html'), index: sender.tab.index + 1 }); return; }
   if (message?.type !== 'metric' || !['breaks', 'claims'].includes(message.metric)) return;
   writeQueue = writeQueue.catch(() => {}).then(async () => {

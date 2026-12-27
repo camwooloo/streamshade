@@ -26,6 +26,8 @@ const container = document.createElement('div');
 container.innerHTML = personalization(toggle, () => '');
 // The experimental home page has its own onboarding page, so setup leaves it out.
 container.querySelector('#home')?.remove();
+// Appearance lives in the popup and the top-bar menu, with a live preview on Twitch.
+container.querySelector('#appearance')?.remove();
 [...container.children].forEach((panel, index) => {
   panel.className = 'setup-step'; panel.dataset.panel = String(index + 3); panel.hidden = true;
   panel.removeAttribute('id');

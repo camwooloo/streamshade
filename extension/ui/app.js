@@ -1,9 +1,11 @@
-import { DEFAULTS, sanitizeSettings } from '../shared.js';
+import { DEFAULTS, sanitizeSettings, sanitizeAppearance, sanitizeLogo } from '../shared.js';
 import { personalization } from './personalization.js';
 import { trackSections } from './navigation.js';
 import { githubLink } from './github-link.js';
 import { qolSections, qolNav } from './qol-settings.js';
 import { wireHomeControls } from './home-controls.js';
+import { homeFeature } from './home-settings.js';
+import { wireAppearanceControls } from './appearance-controls.js';
 const isPopup = document.body.dataset.view === 'popup';
 const extension = Boolean(globalThis.chrome?.storage?.local);
 let settings = { ...DEFAULTS };
@@ -52,13 +54,14 @@ const numbers = `<div class="stats-grid"><div><span class="stat-number" id="brea
 const connection = `<div class="connection"><span class="connection-dot"></span><span id="connection-text">Checking your stream…</span><button class="text-button" id="refresh-stream" hidden>Reload Twitch ${icon('reset')}</button></div>`;
 const footer = `<footer><span>Less interruption. More stream.</span>${githubLink}</footer><div class="toast" role="status" aria-live="polite" id="toast"></div>`;
 
-document.querySelector('#app').innerHTML = isPopup ? `${header}<main class="popup-main">${protection}${connection}<div class="popup-section-heading"><span>AD HANDLING</span></div><div class="quick-modes" role="radiogroup" aria-label="Ad handling method">${['adaptive', 'swap', 'mute'].map((id, i) => `<label><input type="radio" name="mode" value="${id}">${icon(['wave','bolt','sound'][i])}<span>${modeNames[id]}</span></label>`).join('')}</div><div class="popup-section-heading"><span>EVERY SETTING</span><button type="button" class="text-button" id="collapse-groups">Collapse all</button></div><div class="popup-groups">${extras}${personalization(toggle, icon)}${extraSections()}</div>${numbers}<a href="options.html" id="all-settings" class="all-settings">Open as a full page <span>More room ${icon('arrow')}</span></a></main>${footer}` : `${header}<div class="workspace"><aside class="sidebar"><span class="eyebrow">YOUR SPACE</span><nav aria-label="Settings sections"><a class="nav-link active" href="#protection">${icon('shield')} Stream protection <span>01</span></a><a class="nav-link" href="#extras">${icon('spark')} Little upgrades <span>02</span></a><a class="nav-link" href="#about">${icon('info')} About & setup <span>03</span></a></nav><div class="sidebar-bottom"><div class="privacy-stamp">${icon('shield')}</div><h3>Good company.<br>Small footprint.</h3><p>No account. No analytics.<br>Just you and the stream.</p><span class="build-tag">MANIFEST V3 <i>·</i> LOCAL FIRST</span></div></aside><main class="settings-main"><section class="hero"><div class="hero-copy"><span class="eyebrow"><i class="live-dot"></i> A BETTER SEAT IN CHAT</span><h1>Your stream,<br><em>uninterrupted.</em></h1><p>Stay for the good bits. Streamshade handles the breaks, so you can stay in the moment.</p></div>${art()}</section>${protection}${connection}<div class="settings-columns"><div>${controls}${extras}</div><aside class="right-rail"><section class="session-card"><span class="eyebrow">SINCE YOU GOT HERE</span><h3>Small wins.<br>More good moments.</h3>${numbers}<button class="text-button reset-stats" id="reset-stats">Reset counters ${icon('reset')}</button></section><section class="quality-note"><span class="quality-glyph">≈</span><h3>Quality takes the lead.</h3><p>Smart quality uses VAFT to look for a clean stream at your current resolution before trying a lower-quality alternative.</p><span>Availability depends on Twitch.</span></section><div class="future-note">${icon('spark')}<p>Room to grow.<br><span>More emote features are on the horizon.</span></p></div></aside></div><section class="about-panel" id="about"><div class="section-heading"><div><span class="eyebrow">06 / THE DETAILS</span><h2>A little transparency.</h2></div><span class="outline-tag">EARLY ACCESS</span></div><details><summary>First time here? ${icon('chevron')}</summary><div class="details-copy"><p>Disable your existing Twitch-specific uBlock script or other Twitch ad blocker, then reload open Twitch tabs. General filtering can stay enabled.</p><p>For this local build, open Chrome’s Extensions page, enable Developer mode, choose <strong>Load unpacked</strong>, and select the <strong>dist/streamshade</strong> folder. Pin the icon for quick controls.</p></div></details><details><summary>What happens during an ad? ${icon('chevron')}</summary><div class="details-copy"><p>Smart quality tries site, popout, mobile and embed playback at your current quality, with autoplay as a last resort. Low-bandwidth asks those alternatives for a stream around 360p. When every alternative has ads too, Streamshade can play the channel’s own recording of the broadcast, a little behind live; otherwise the ad is held back and the picture waits for the break to end. Any ad that still slips through is muted. Normal stream quality returns after the break.</p><p>These methods depend on Twitch’s player and can stop working. This early build needs live testing; a higher-quality replacement is an attempt, never a promise.</p></div></details><details><summary>Permissions, privacy & credits ${icon('chevron')}</summary><div class="details-copy"><p>Streamshade runs only on Twitch pages. Settings, favourite channels and two aggregate counters stay in this browser. Drops and bonus claims are sent only to Twitch, as Twitch's own page would send them. No analytics, external proxy, or remote blocker updates. Twitch session headers are used only in page memory for playback requests and are never saved.</p><p>The engine adapts the MIT-licensed VAFT 68.24.2 by TwitchAdSolutions contributors, from the maintained Helli24/TwitchAdSolutions fork of the project archived in March 2026. Streamshade is independent of Twitch and 7TV. Chat and layout controls are implemented independently; 7TV emote rendering is not included.</p><a href="../THIRD_PARTY_NOTICES.md" target="_blank">Third-party notices ${icon('link')}</a></div></details></section>${footer}</main></div>`;
+document.querySelector('#app').innerHTML = isPopup ? `${header}<main class="popup-main">${protection}${connection}${homeFeature(toggle, icon, { popup: true })}<div class="popup-section-heading"><span>AD HANDLING</span></div><div class="quick-modes" role="radiogroup" aria-label="Ad handling method">${['adaptive', 'swap', 'mute'].map((id, i) => `<label><input type="radio" name="mode" value="${id}">${icon(['wave','bolt','sound'][i])}<span>${modeNames[id]}</span></label>`).join('')}</div><div class="popup-section-heading"><span>EVERY SETTING</span><button type="button" class="text-button" id="collapse-groups">Collapse all</button></div><div class="popup-groups">${extras}${personalization(toggle, icon)}${extraSections()}</div>${numbers}<a href="options.html" id="all-settings" class="all-settings">Open as a full page <span>More room ${icon('arrow')}</span></a></main>${footer}` : `${header}<div class="workspace"><aside class="sidebar"><span class="eyebrow">YOUR SPACE</span><nav aria-label="Settings sections"><a class="nav-link active" href="#protection">${icon('shield')} Stream protection <span>01</span></a><a class="nav-link nav-link--new" href="#home">${icon('spark')} Home page <b class="nav-new">NEW</b><span>02</span></a><a class="nav-link" href="#extras">${icon('spark')} Little upgrades <span>03</span></a><a class="nav-link" href="#about">${icon('info')} About & setup <span>03</span></a></nav><div class="sidebar-bottom"><div class="privacy-stamp">${icon('shield')}</div><h3>Good company.<br>Small footprint.</h3><p>No account. No analytics.<br>Just you and the stream.</p><span class="build-tag">MANIFEST V3 <i>·</i> LOCAL FIRST</span></div></aside><main class="settings-main"><section class="hero"><div class="hero-copy"><span class="eyebrow"><i class="live-dot"></i> A BETTER SEAT IN CHAT</span><h1>Your stream,<br><em>uninterrupted.</em></h1><p>Stay for the good bits. Streamshade handles the breaks, so you can stay in the moment.</p></div>${art()}</section>${protection}${connection}<div class="settings-columns"><div>${controls}${extras}</div><aside class="right-rail"><section class="session-card"><span class="eyebrow">SINCE YOU GOT HERE</span><h3>Small wins.<br>More good moments.</h3>${numbers}<button class="text-button reset-stats" id="reset-stats">Reset counters ${icon('reset')}</button></section><section class="quality-note"><span class="quality-glyph">≈</span><h3>Quality takes the lead.</h3><p>Smart quality uses VAFT to look for a clean stream at your current resolution before trying a lower-quality alternative.</p><span>Availability depends on Twitch.</span></section><div class="future-note">${icon('spark')}<p>Room to grow.<br><span>More emote features are on the horizon.</span></p></div></aside></div><section class="about-panel" id="about"><div class="section-heading"><div><span class="eyebrow">06 / THE DETAILS</span><h2>A little transparency.</h2></div><span class="outline-tag">EARLY ACCESS</span></div><details><summary>First time here? ${icon('chevron')}</summary><div class="details-copy"><p>Disable your existing Twitch-specific uBlock script or other Twitch ad blocker, then reload open Twitch tabs. General filtering can stay enabled.</p><p>For this local build, open Chrome’s Extensions page, enable Developer mode, choose <strong>Load unpacked</strong>, and select the <strong>dist/streamshade</strong> folder. Pin the icon for quick controls.</p></div></details><details><summary>What happens during an ad? ${icon('chevron')}</summary><div class="details-copy"><p>Smart quality tries site, popout, mobile and embed playback at your current quality, with autoplay as a last resort. Low-bandwidth asks those alternatives for a stream around 360p. When every alternative has ads too, Streamshade can play the channel’s own recording of the broadcast, a little behind live; otherwise the ad is held back and the picture waits for the break to end. Any ad that still slips through is muted. Normal stream quality returns after the break.</p><p>These methods depend on Twitch’s player and can stop working. This early build needs live testing; a higher-quality replacement is an attempt, never a promise.</p></div></details><details><summary>Permissions, privacy & credits ${icon('chevron')}</summary><div class="details-copy"><p>Streamshade runs only on Twitch pages. Settings, favourite channels and two aggregate counters stay in this browser. Drops and bonus claims are sent only to Twitch, as Twitch's own page would send them. No analytics, external proxy, or remote blocker updates. Twitch session headers are used only in page memory for playback requests and are never saved.</p><p>The engine adapts the MIT-licensed VAFT 68.24.2 by TwitchAdSolutions contributors, from the maintained Helli24/TwitchAdSolutions fork of the project archived in March 2026. Streamshade is independent of Twitch and 7TV. Chat and layout controls are implemented independently; 7TV emote rendering is not included.</p><a href="../THIRD_PARTY_NOTICES.md" target="_blank">Third-party notices ${icon('link')}</a></div></details></section>${footer}</main></div>`;
 
 if (!isPopup) {
   document.querySelector('#about .section-heading').insertAdjacentHTML('afterend', '<p><a class="text-button" href="welcome.html">Run setup again →</a></p>');
+  document.querySelector('#protection').insertAdjacentHTML('afterend', homeFeature(toggle, icon));
   document.querySelector('#extras').insertAdjacentHTML('afterend', personalization(toggle, icon) + extraSections());
   const aboutLink = document.querySelector('.sidebar nav a[href="#about"]');
-  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#home">${icon('spark')} New home page</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>${qolNav.map(([id, symbol, label]) => `<a class="nav-link" href="#${id}">${icon(symbol)} ${label}</a>`).join('')}`);
+  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#appearance">${icon('spark')} Appearance</a><a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>${qolNav.map(([id, symbol, label]) => `<a class="nav-link" href="#${id}">${icon(symbol)} ${label}</a>`).join('')}`);
   const sidebar = document.querySelector('.sidebar');
   const content = document.createElement('div');
   content.className = 'sidebar-content';
@@ -79,7 +82,7 @@ if (isPopup) {
     details.className = 'popup-group'; details.id = `group-${section.id}`;
     const summary = document.createElement('summary');
     const label = (section.querySelector('.eyebrow')?.textContent || '').replace(/^\d+\s*\/\s*/, '').split('/')[0].trim();
-    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting]').length}</small>${icon('chevron')}`;
+    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting], [data-appearance]').length}</small>${icon('chevron')}`;
     details.append(summary, section.querySelector('.settings-list'));
     section.replaceWith(details);
   }
@@ -155,6 +158,21 @@ async function showHomeIntro(key, on) {
 }
 document.querySelectorAll('textarea[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.value })));
 document.querySelectorAll('select[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.value })));
+// Picking a mini player corner or size moves or resizes the player now, so
+// drop that part of the spot it was dragged to.
+async function forgetMiniPlayer(parts) {
+  if (!extension) return;
+  const { miniPlayer = {} } = await chrome.storage.local.get('miniPlayer').catch(() => ({}));
+  const next = { ...miniPlayer };
+  for (const part of parts) delete next[part];
+  await chrome.storage.local.set({ miniPlayer: next }).catch(() => {});
+}
+document.querySelector('select[data-setting="miniPlayerCorner"]')?.addEventListener('change', () => forgetMiniPlayer(['corner', 'dx', 'dy']));
+document.querySelector('select[data-setting="miniPlayerSize"]')?.addEventListener('change', () => forgetMiniPlayer(['width']));
+document.querySelector('#reset-mini-player')?.addEventListener('click', async () => {
+  if (extension) await chrome.storage.local.remove('miniPlayer').catch(() => {});
+  toast('Mini player reset.');
+});
 document.querySelectorAll('input[name="mode"]').forEach(input => input.addEventListener('change', () => save({ mode: input.value })));
 for (const id of ['open-settings', 'all-settings', 'customize-link']) document.getElementById(id)?.addEventListener('click', event => {
   if (extension) { event.preventDefault(); chrome.runtime.openOptionsPage(); }
@@ -168,8 +186,8 @@ document.querySelector('#reset-stats')?.addEventListener('click', async () => {
 });
 let favouriteCount = 0;
 document.querySelector('#export-settings')?.addEventListener('click', async () => {
-  const data = extension ? await chrome.storage.local.get(['settings', 'favourites']) : await readData();
-  const file = { app: 'streamshade', version: extension ? chrome.runtime.getManifest().version : 'preview', exportedAt: new Date().toISOString(), settings: sanitizeSettings(data.settings), favourites: Array.isArray(data.favourites) ? data.favourites : [] };
+  const data = extension ? await chrome.storage.local.get(['settings', 'favourites', 'appearance', 'appearanceLogo']) : await readData();
+  const file = { app: 'streamshade', version: extension ? chrome.runtime.getManifest().version : 'preview', exportedAt: new Date().toISOString(), settings: sanitizeSettings(data.settings), favourites: Array.isArray(data.favourites) ? data.favourites : [], appearance: sanitizeAppearance(data.appearance), appearanceLogo: sanitizeLogo(data.appearanceLogo) };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
   link.download = `streamshade-settings-${new Date().toISOString().slice(0, 10)}.json`;
@@ -182,7 +200,7 @@ document.querySelector('#import-file')?.addEventListener('change', async event =
   const [file] = event.target.files; event.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 200000) throw new Error('too large');
+    if (file.size > 600000) throw new Error('too large');
     const data = JSON.parse(await file.text());
     if (data?.app !== 'streamshade' || typeof data.settings !== 'object') throw new Error('not a Streamshade file');
     const imported = sanitizeSettings(data.settings);
@@ -190,7 +208,10 @@ document.querySelector('#import-file')?.addEventListener('change', async event =
     if (extension) { const granted = await chrome.permissions?.contains(livePermissions).catch(() => false); if (!granted) { imported.liveNotifications = false; imported.liveBadge = false; } }
     const favourites = Array.isArray(data.favourites) ? data.favourites.filter(item => /^[a-z0-9_]{1,25}$/.test(item?.login)).slice(0, 100).map(item => ({ login: item.login, name: String(item.name || item.login).slice(0, 25), avatar: /^https:\/\/static-cdn\.jtvnw\.net\//.test(item.avatar || '') ? item.avatar : '' })) : null;
     settings = imported;
-    if (extension) await chrome.storage.local.set(favourites?.length ? { settings, favourites } : { settings });
+    const extra = {};
+    if (data.appearance && typeof data.appearance === 'object') extra.appearance = sanitizeAppearance(data.appearance);
+    if (sanitizeLogo(data.appearanceLogo)) extra.appearanceLogo = data.appearanceLogo;
+    if (extension) await chrome.storage.local.set(favourites?.length ? { settings, favourites, ...extra } : { settings, ...extra });
     else localStorage.setItem('streamshade-preview', JSON.stringify({ settings, stats }));
     render(); toast('Settings imported.');
   } catch { toast('That file could not be imported.'); }
@@ -214,6 +235,7 @@ if (extension) favouriteCount = ((await chrome.storage.local.get('favourites')).
 stats = data.stats || stats;
 render();
 await wireHomeControls();
+await wireAppearanceControls();
 await checkConnection();
 if (extension) {
   chrome.storage.onChanged.addListener((changes, area) => {

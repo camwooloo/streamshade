@@ -3,3 +3,15 @@
 
 .setup-progress{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.setup-progress span{flex-direction:column;align-items:flex-start;gap:7px;padding:0 0 9px;border-bottom:2px solid transparent}.setup-progress [aria-current=step]{border-bottom-color:var(--mint)}.setup-progress b{font-size:10px}.setup-step .section-heading{margin-bottom:22px}.setup-step .section-heading h1{font-size:38px}.setup-review{grid-template-columns:minmax(0,1fr) auto}.setup-review dt{overflow-wrap:anywhere}.setup-actions{position:relative;background:var(--bg);padding-bottom:16px}.welcome-shell .select-row .setting-copy{min-width:0}.welcome-shell .select-row select{max-width:150px}
 @media(max-width:600px){.setup-progress{gap:6px}.setup-progress b{font-size:8px}.setup-progress span{font-size:9px}.setup-step .section-heading h1{font-size:32px}[data-panel="0"] h1{font-size:35px}.setup-review{font-size:10px;gap:14px}.setup-review dd{max-width:90px}.setup-primary{padding:12px 15px}}
+.setup-progress{flex-wrap:wrap;gap:12px 20px}
+.setup-subhead{margin:28px 0 2px;font:10px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.setup-home-sketch{display:grid;grid-template-columns:1fr 54px;gap:6px;max-width:300px;padding:12px;margin:0 0 24px;border:1px solid #48634e;border-radius:12px;background:radial-gradient(120% 90% at 100% 0,rgba(185,246,207,.12),transparent 60%),var(--panel)}
+.setup-home-wall{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.setup-home-wall i{display:block;aspect-ratio:16/9;border-radius:4px;background:#2a3435}
+.setup-home-wall i.fav{background:linear-gradient(135deg,#3d6b50,#264233);box-shadow:inset 0 0 0 1px #79c49a}
+.setup-home-side{display:grid;gap:6px;align-content:start}
+.setup-home-side b{display:block;height:11px;border-radius:3px;background:#2a3435}
+.setup-home-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.setup-home-strip span{display:block;aspect-ratio:3/4;border-radius:3px;background:#22302b}
+.setup-home-more{font-size:12px;margin:18px 0 0}.setup-home-more a{color:var(--mint)}
+.welcome-shell .text-row textarea,.welcome-shell .select-row select{min-width:200px}

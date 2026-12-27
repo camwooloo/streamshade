@@ -73,6 +73,16 @@ try {
   await popup.locator('#home-section-drops').evaluate(input => { if (!input.checked) input.click(); input.click(); });
   await popup.waitForFunction(async () => { const { home } = await chrome.storage.local.get('home'); return home?.tiles === window.__tiles && home.sections.drops === false; });
   await worker.evaluate(() => chrome.storage.local.remove('home'));
+  // Background, accent and logo are in the popup too, as well as in the top-bar menu on Twitch.
+  const { APPEARANCE_DEFAULTS } = await import('../extension/shared.js');
+  assert.deepEqual(await popup.locator('[data-appearance]').evaluateAll(inputs => inputs.map(input => input.dataset.appearance).sort()), Object.keys(APPEARANCE_DEFAULTS).sort(), 'Popup must expose every appearance choice');
+  await popup.locator('#group-appearance').evaluate(group => { group.open = true; });
+  await popup.selectOption('#look-background', 'oled');
+  await popup.selectOption('#look-accent', 'mint');
+  await popup.waitForFunction(async () => { const { appearance } = await chrome.storage.local.get('appearance'); return appearance?.background === 'oled' && appearance.accent === 'mint'; });
+  await popup.locator('#look-reset').click();
+  await popup.waitForFunction(async () => { const { appearance } = await chrome.storage.local.get('appearance'); return appearance?.background === 'twitch' && appearance.accent === 'twitch'; });
+  await worker.evaluate(() => chrome.storage.local.remove('appearance'));
   await popup.locator('#group-player > summary').click();
   await popup.locator('#preferredQuality').selectOption('720');
   await popup.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Saved'));
@@ -105,9 +115,25 @@ try {
   await welcome.locator('#setup-next').click(); // Extras
   await welcome.locator('#autoClaim').uncheck();
   await welcome.locator('#showIndicator').uncheck();
+  await welcome.locator('#setup-next').click(); // Home page
+  assert.ok(await welcome.locator('#setup-home-options').isHidden(), 'home page choices wait until it is switched on');
+  await welcome.locator('#experimentalHome').check();
+  await welcome.locator('#home-tiles').selectOption('6');
+  await welcome.locator('#home-section-drops').uncheck();
+  await welcome.screenshot({path:'artifacts/onboarding-home.png',fullPage:true,animations:'disabled'});
+  await welcome.locator('#setup-next').click(); // Appearance
+  assert.ok(await welcome.locator('#look-background').isVisible(), 'setup offers the appearance choices');
+  await welcome.locator('#look-background').selectOption('oled');
+  assert.equal((await worker.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance))?.background, 'oled', 'appearance choices in setup are saved');
+  await worker.evaluate(async () => { await chrome.storage.local.remove('appearance'); });
+  await welcome.locator('#setup-next').click(); // Player
+  await welcome.locator('#autoTheatre').check();
+  await welcome.locator('#preferredQuality').selectOption('720');
   await welcome.locator('#setup-next').click(); // Chat
   await welcome.locator('#chatOnLeft').check();
   await welcome.locator('#deletedStyle').selectOption('strikethrough');
+  await welcome.locator('#chatHideWords').fill('spoiler');
+  await welcome.locator('#chatHideWords').dispatchEvent('change');
   await welcome.screenshot({path:'artifacts/onboarding-chat.png',fullPage:true,animations:'disabled'});
   await welcome.locator('#setup-next').click(); // Sidebar
   await welcome.locator('#sidebarHover').check();
@@ -117,13 +143,16 @@ try {
   await welcome.locator('#hideTurbo').check();
   await welcome.locator('#hidePrime').check();
   await welcome.screenshot({path:'artifacts/onboarding-preferences.png',fullPage:true,animations:'disabled'});
+  await welcome.locator('#setup-next').click(); // Channels
+  await welcome.locator('#blockRaids').check();
+  await welcome.locator('#setup-next').click(); // Alerts & sync
+  assert.equal(await welcome.locator('#export-settings').count(), 0, 'setup leaves export and import to settings');
   await welcome.setViewportSize({ width: 390, height: 844 });
-  for (let i=0;i<6;i++) {
-    assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  for (let i=0;i<9;i++) {
+    assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `setup step ${9 - i} fits a phone`);
     await welcome.locator('#setup-back').click();
-    if (i===4) break; // Welcome
   }
-  for (let i=0;i<6;i++) await welcome.locator('#setup-next').click(); // Review
+  for (let i=0;i<10;i++) await welcome.locator('#setup-next').click(); // Review
   await welcome.screenshot({path:'artifacts/onboarding-review-mobile.png',fullPage:true,animations:'disabled'});
   assert.equal(await welcome.locator('#setup-review dt').count(), SETUP_KEYS.length);
   assert.ok((await welcome.locator('#setup-review').innerText()).includes('Strikethrough'));
@@ -135,7 +164,10 @@ try {
   await welcome.locator('#setup-done').waitFor();
   const completed = await worker.evaluate(async () => chrome.storage.local.get(['settings', 'onboarding']));
   assert.ok(completed.onboarding.completedAt); assert.equal(completed.onboarding.version, 2);
-  for (const [key,value] of Object.entries({mode:'swap',autoClaim:false,showIndicator:false,chatOnLeft:true,deletedStyle:'strikethrough',sidebarHover:true,hideStories:false,showUptime:true,hideTurbo:true,hidePrime:true})) assert.equal(completed.settings[key], value, key);
+  for (const [key,value] of Object.entries({mode:'swap',autoClaim:false,showIndicator:false,experimentalHome:true,autoTheatre:true,preferredQuality:'720',chatOnLeft:true,deletedStyle:'strikethrough',chatHideWords:'spoiler',sidebarHover:true,hideStories:false,showUptime:true,hideTurbo:true,hidePrime:true,blockRaids:true})) assert.equal(completed.settings[key], value, key);
+  const setupHome = await worker.evaluate(async () => (await chrome.storage.local.get('home')).home);
+  assert.equal(setupHome.tiles, 6); assert.equal(setupHome.sections.drops, false);
+  await worker.evaluate(async () => chrome.storage.local.remove('home'));
   await welcome.close();
   await worker.evaluate(async defaults => chrome.storage.local.set({settings:{...defaults,autoClaim:true}}), DEFAULTS);
   results.push('Seven-step onboarding exposes every preference, preserves drafts across Back, reviews and saves every section, and fits narrow screens.');
@@ -156,16 +188,23 @@ try {
       { node: { title: 'Drops all day', createdAt: hoursAgo(3), viewersCount: 10, previewImageURL: '', broadcaster: { login: 'ironvaleradio', displayName: 'IronvaleRadio', profileImageURL: '' }, freeformTags: [{ name: '247' }] } }
     ] } } } };
     if (op.operationName === 'StreamshadeHomeCategories') return { data: { games: { edges: [['Just Chatting', 'just-chatting', 300000], ['Ironvale', 'ironvale', 120000], ['Neon Drift', 'neon-drift', 50000]].map(([displayName, slug, viewersCount]) => ({ node: { name: displayName, slug, displayName, viewersCount, boxArtURL: `https://static-cdn.jtvnw.net/ttv-boxart/${slug}-144x192.jpg` } })) } } };
-    if (op.operationName === 'StreamshadeHomeSchedule') return { data: { currentUser: { follows: { edges: [
-      { node: { login: 'zed', displayName: 'Zed', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 2 * 3600000).toISOString(), title: 'Morning run', categories: [{ displayName: 'Ironvale' }] }] } } } },
-      { node: { login: 'theta', displayName: 'Theta', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 40 * 60000).toISOString(), title: 'Ranked', categories: [] }] } } } },
-      { node: { login: 'iota', displayName: 'Iota', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 5 * 86400000).toISOString(), title: 'Too far', categories: [] }] } } } },
-      { node: { login: 'alpha', displayName: 'Alpha', profileImageURL: '', channel: { schedule: { segments: [{ startAt: new Date(Date.now() + 3600000).toISOString(), title: 'Already live', categories: [] }] } } } }
-    ] } } } };
+    // Like real Twitch, follows has no schedule field; reading schedules by login works.
+    if (op.operationName === 'StreamshadeHomeSchedule' && /follows/.test(op.query)) return { errors: [{ message: 'Cannot query field "channel" on type "User".' }] };
+    if (op.operationName === 'StreamshadeHomeSchedule' && !/nextSegment/.test(op.query)) return { errors: [{ message: 'Unknown argument "startingAt".' }] };
+    if (op.operationName === 'StreamshadeHomeFollows') return { data: { currentUser: { follows: { edges: ['zed', 'theta', 'iota', 'kappa'].map(login => ({ node: { login } })) } } } };
+    if (op.operationName === 'StreamshadeFollowedGames' && /nodes/.test(op.query) && /type: ALL/.test(op.query)) return { data: { currentUser: { followedGames: { nodes: [['Cozy Acres', 'cozy-acres', 0], ['Ironvale', 'ironvale', 120000], ['Neon Drift', 'neon-drift', 50000]].map(([displayName, slug, viewersCount]) => ({ name: displayName, slug, displayName, viewersCount, boxArtURL: `https://static-cdn.jtvnw.net/ttv-boxart/${slug}-144x192.jpg` })) } } } };
+    if (op.operationName === 'StreamshadeHomeSchedule') return { data: { users: op.variables.logins && [
+      { login: 'zed', displayName: 'Zed', profileImageURL: '', channel: { schedule: { nextSegment: { startAt: new Date(Date.now() + 2 * 3600000).toISOString(), title: 'Morning run', categories: [{ displayName: 'Ironvale' }] } } } },
+      { login: 'theta', displayName: 'Theta', profileImageURL: '', channel: { schedule: { nextSegment: { startAt: new Date(Date.now() + 40 * 60000).toISOString(), title: 'Ranked', categories: [] } } } },
+      { login: 'iota', displayName: 'Iota', profileImageURL: '', channel: { schedule: { nextSegment: { startAt: new Date(Date.now() + 5 * 86400000).toISOString(), title: 'Too far', categories: [] } } } },
+      { login: 'alpha', displayName: 'Alpha', profileImageURL: '', channel: { schedule: { nextSegment: { startAt: new Date(Date.now() + 3600000).toISOString(), title: 'Already live', categories: [] } } } },
+      { login: 'kappa', displayName: 'Kappa', profileImageURL: '', channel: { schedule: null } }
+    ].filter(user => op.variables.logins.includes(user.login)) } };
     return { errors: [{ message: 'unknown' }] };
   };
   let isAd = true;
   let tokenTypes = [];
+  const sortRequests = [];
   let otherGql = 0;
   let playlistCounts = new Map();
   const dropRequests = [];
@@ -182,9 +221,15 @@ try {
   await context.route('https://gql.twitch.tv/gql', async route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     const body = route.request().postDataJSON();
-    if (Array.isArray(body) && body[0]?.operationName?.startsWith('StreamshadeHome')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(homeFixture)) });
+    if (Array.isArray(body) && /^Streamshade(Home|FollowedGames)/.test(body[0]?.operationName || '')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(homeFixture)) });
     if (Array.isArray(body)) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(() => ({ data: { user: { stream: { createdAt: new Date(Date.now() - 3661000).toISOString() } } } }))) });
+    if (typeof body.query === 'string' && body.query.startsWith('query StreamshadeSort')) {
+      sortRequests.push(body.variables);
+      const edges = Array.from({ length: 3 }, (_, i) => ({ cursor: `c${i}`, node: { id: String(i), title: `Small stream ${i}`, viewersCount: i, createdAt: new Date(Date.now() - 600000).toISOString(), previewImageURL: 'https://static-cdn.jtvnw.net/previews-ttv/fixture.jpg', broadcaster: { login: i === 1 ? 'hidden_one' : `small_${i}`, displayName: `Small${i}`, profileImageURL: '' } } }));
+      return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { game: { streams: { edges, pageInfo: { hasNextPage: false } } } } }) });
+    }
     if (body.operationName === 'StreamshadeDrops' || body.operationName === 'DropsPage_ClaimDropRewards' || body.operationName === 'PageWarmup') return dropsRoute(route, body);
+    if (body.query?.includes('StreamshadePreview')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { user: { displayName: 'Alpha', stream: { title: 'Fixture title', createdAt: new Date(Date.now() - 3720000).toISOString(), viewersCount: 1200, game: { displayName: 'Chess' } } } } }) });
     // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
     if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
     await route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'fixture', value: 'fixture' } } }) });
@@ -348,6 +393,28 @@ try {
   await twitch.waitForFunction(() => !document.querySelector('.ss-fav-section'));
   assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isVisible());
   results.push('Hovering a channel swaps its live dot for a star; starring pins it in a Favourite Channels section at the top without opening the channel, and unstarring returns it.');
+  // Followed categories arrive from page-data.js; post its reply directly.
+  await twitch.evaluate(() => window.postMessage({ source: 'streamshade:followed-games', games: [{ name: 'Chess', slug: 'chess', viewers: 52000, art: 'https://static-cdn.jtvnw.net/ttv-boxart/chess.jpg' }, { name: 'Quiet Game', slug: 'quiet-game', viewers: 0, art: '' }, { name: 'Bad', slug: '../x', viewers: 1, art: '' }] }, location.origin));
+  await twitch.waitForFunction(() => document.querySelectorAll('.ss-cat-section .ss-cat-card').length === 2);
+  assert.equal(await twitch.evaluate(() => document.querySelector('.ss-cat-section').parentElement.lastElementChild.classList.contains('ss-cat-section')), true, 'categories default to the bottom');
+  assert.equal(await twitch.locator('.ss-cat-card').first().getAttribute('href'), '/directory/category/chess');
+  assert.equal(await twitch.locator('.ss-cat-card').first().locator('.ss-fav-meta').textContent(), 'Live', 'Hide viewer counts covers followed categories');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideViewerCounts: false } }); });
+  await twitch.waitForFunction(() => document.querySelector('.ss-cat-card .ss-fav-meta')?.textContent === '52K watching');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideViewerCounts: true } }); });
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'top' } }); });
+  await twitch.waitForFunction(() => document.querySelector('.ss-cat-section')?.nextElementSibling?.id === 'followed');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'off' } }); });
+  await twitch.waitForFunction(() => !document.querySelector('.ss-cat-section'));
+  results.push('Followed categories list in the sidebar at the bottom, the top or not at all, linking to each category and skipping malformed entries.');
+  await twitch.mouse.move(600, 600);
+  await twitch.locator('[href="/alpha"].side-nav-card__link').hover();
+  await twitch.waitForFunction(() => document.querySelector('.ss-preview .ss-preview-meta')?.textContent === 'Alpha · Chess · Live for 1h 02m', null, { timeout: 5000 });
+  assert.equal(await twitch.locator('.ss-preview .ss-preview-title').textContent(), 'Fixture title');
+  assert.match(await twitch.locator('.ss-preview iframe').getAttribute('src'), /channel=alpha&.*muted=true/);
+  await twitch.mouse.move(600, 600);
+  await twitch.waitForFunction(() => !document.querySelector('.ss-preview'));
+  results.push('Hovering a live sidebar channel shows a muted preview with its title, category and time live, and it goes away when the pointer leaves.');
   await twitch.evaluate(() => {
     const line = document.querySelector('[data-id="msg-one"]');
     line.innerHTML = '<span data-a-target="chat-deleted-message-placeholder">Message deleted</span>';
@@ -408,8 +475,16 @@ try {
   assert.equal(await wall.locator('#ss-home .ss-home-drop').count(), 1, 'expired campaigns are left out');
   await wall.evaluate(() => document.fonts.ready);
   await wall.screenshot({ path: 'artifacts/home-wall.png', animations: 'disabled' });
-  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-category strong', nodes => nodes.map(node => node.textContent)), ['Just Chatting', 'Ironvale', 'Neon Drift']);
-  assert.equal(await wall.locator('#ss-home .ss-home-category').first().getAttribute('href'), '/directory/category/just-chatting');
+  // A wide monitor: the home page is centred and fills the space.
+  await wall.setViewportSize({ width: 2552, height: 1300 });
+  const wide = await wall.evaluate(() => { const box = document.querySelector('#ss-home').getBoundingClientRect(); const outer = document.querySelector('#ss-home').parentElement.getBoundingClientRect(); return { left: box.left - outer.left, right: outer.right - box.right, width: box.width, outer: outer.width }; });
+  assert.ok(Math.abs(wide.left - wide.right) <= 2 && wide.width >= wide.outer - 2, `home page fills the wide screen: ${JSON.stringify(wide)}`);
+  await wall.screenshot({ path: 'artifacts/home-wide.png', animations: 'disabled' });
+  await wall.setViewportSize({ width: 1440, height: 1000 });
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-section--categories .ss-home-category strong', nodes => nodes.map(node => node.textContent)), ['Just Chatting', 'Ironvale', 'Neon Drift']);
+  assert.deepEqual(await wall.$$eval('#ss-home .ss-home-section--games .ss-home-category', nodes => nodes.map(node => node.querySelector('strong').textContent + ':' + node.querySelector('.ss-home-mono').textContent)), ['Ironvale:120K watching', 'Neon Drift:50K watching', 'Cozy Acres:Nobody live'], 'followed categories, most watched first, including ones nobody is streaming');
+  results.push('Followed categories show on the home page, and the schedule falls back to reading schedules by channel when Twitch refuses the follows query.');
+  assert.equal(await wall.locator('#ss-home .ss-home-section--categories .ss-home-category').first().getAttribute('href'), '/directory/category/just-chatting');
   assert.deepEqual(await wall.$$eval('#ss-home .ss-home-section--schedule .ss-home-row', rows => rows.map(row => row.querySelector('a').dataset.login)), ['theta', 'zed'], 'schedule: soonest first, within 36h, not already live');
   await wall.locator('#ss-home .ss-home-tab', { hasText: 'Just started' }).click();
   await wall.waitForFunction(() => [...document.querySelectorAll('#ss-home .ss-home-section--schedule .ss-home-row a')].map(a => a.dataset.login).join() === 'delta');
@@ -430,23 +505,24 @@ try {
   results.push('Watch together opens picked channels side by side with one chat, only the first unmuted, and closes with Escape.');
   // Customise: tile count, layout and sections, saved per browser.
   await wall.locator('#ss-home .ss-home-link', { hasText: 'Customise' }).click();
-  await wall.locator('.ss-home-customise select').selectOption('2');
+  await wall.locator('.ss-cz-segment', { hasText: '2' }).click();
   await wall.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-section--wall .ss-home-tile').length === 2);
-  await wall.locator('.ss-home-customise label', { hasText: 'Shelves' }).click();
+  await wall.locator('.ss-cz-layout', { hasText: 'Shelves' }).click();
   await wall.waitForFunction(() => document.querySelector('#ss-home .ss-home-body--shelves .ss-home-wall--small'));
-  await wall.locator('.ss-home-customise label', { hasText: 'Top categories' }).click();
+  await wall.locator('.ss-cz-switch', { hasText: 'Top categories' }).click();
   await wall.waitForFunction(() => !document.querySelector('#ss-home .ss-home-section--categories'));
   assert.ok(await wall.locator('#carousel').isHidden());
-  await wall.locator('.ss-home-customise label', { hasText: 'Twitch recommendations' }).click();
+  await wall.locator('.ss-cz-switch', { hasText: 'Twitch recommendations' }).click();
   await wall.waitForFunction(() => document.documentElement.classList.contains('ss-home-recs'));
   assert.ok(await wall.locator('#carousel').isVisible(), 'recommendations come back below when switched on');
   assert.ok(await wall.locator('#ss-home').isVisible());
   const savedHome = await worker.evaluate(async () => (await chrome.storage.local.get('home')).home);
   assert.equal(savedHome.tiles, 2); assert.equal(savedHome.layout, 'shelves'); assert.equal(savedHome.sections.categories, false); assert.equal(savedHome.sections.recommended, true);
   await wall.screenshot({ path: 'artifacts/home-customise.png', animations: 'disabled' });
-  await wall.locator('.ss-home-customise button', { hasText: 'Reset to default' }).click();
+  await wall.locator('.ss-cz button', { hasText: 'Reset to default' }).click();
   await wall.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-section--wall .ss-home-tile').length === 4 && !document.documentElement.classList.contains('ss-home-recs'));
-  await wall.locator('#ss-home .ss-home-link', { hasText: 'Done' }).click();
+  await wall.locator('.ss-cz-buttons .ss-home-link', { hasText: 'Done' }).click();
+  await wall.waitForFunction(() => !document.querySelector('.ss-cz'));
   results.push('Customise switches layout and tile count, hides sections, brings Twitch recommendations back only when asked, saves the choice and resets to default.');
   await wall.locator('#ss-home .ss-home-tile[data-login="beta"] .ss-home-title').click();
   await wall.waitForFunction(() => location.pathname === '/beta');
@@ -523,7 +599,94 @@ try {
   await browse.waitForFunction(() => document.querySelector('#card2').hasAttribute('data-streamshade-hidden'));
   assert.deepEqual(await browse.evaluate(() => ['card1', 'card2', 'card3'].map(id => getComputedStyle(document.getElementById(id)).display === 'none')), [false, true, true]);
   await browse.close();
+  // Categories where Twitch's sort menu lacks low-to-high and recently started get them back.
+  await context.route('https://www.twitch.tv/directory/category/just-chatting*', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><button id="browse-sort-drop-down" role="combobox"><div>Recommended For You</div></button>
+    <ul id="browse-sort-drop-down-list"><li id="browse-sort-drop-down-opt0" role="option" aria-selected="true"><div><div>Recommended For You</div></div></li><li id="browse-sort-drop-down-opt1" role="option" aria-selected="false"><div><div>Viewers (High to Low)</div></div></li></ul>
+    <div class="tw-tower" id="tower"><div data-target="directory-first-item"><article><a data-a-target="preview-card-image-link" href="/big_one">x</a></article></div></div>` }));
+  const sortPage = await context.newPage();
+  sortPage.on('pageerror', error => errors.push(error.message));
+  await sortPage.goto('https://www.twitch.tv/directory/category/just-chatting');
+  await sortPage.locator('li[data-streamshade-sort="VIEWER_COUNT_ASC"]').waitFor({ state: 'attached' });
+  assert.deepEqual(await sortPage.locator('li[role="option"], li[data-streamshade-sort]').evaluateAll(items => items.map(item => item.textContent.trim())), ['Recommended For You', 'Viewers (High to Low)', 'Viewers (Low to High)', 'Recently Started']);
+  await sortPage.locator('li[data-streamshade-sort="VIEWER_COUNT_ASC"]').click();
+  await sortPage.locator('.ss-sort-card').first().waitFor();
+  assert.equal(new URL(sortPage.url()).searchParams.get('sort'), 'VIEWER_COUNT_ASC');
+  assert.equal(await sortPage.locator('#tower').isVisible(), false, "Twitch's own list is replaced");
+  assert.deepEqual(await sortPage.locator('.ss-sort-card').evaluateAll(cards => cards.map(card => card.getAttribute('href'))), ['/small_0', '/small_2'], 'Hidden channels stay hidden');
+  await sortPage.waitForFunction(() => document.querySelector('#browse-sort-drop-down > div').textContent === 'Viewers (Low to High)');
+  assert.deepEqual(sortRequests.at(-1), { slug: 'just-chatting', sort: 'VIEWER_COUNT_ASC', after: null });
+  await sortPage.locator('#browse-sort-drop-down-opt0').click();
+  await sortPage.waitForFunction(() => !document.querySelector('.ss-sort-view'));
+  assert.equal(await sortPage.locator('#tower').isVisible(), true);
+  assert.equal(await sortPage.locator('#browse-sort-drop-down > div').textContent(), 'Recommended For You');
+  await sortPage.close();
+  results.push('Categories missing low-to-high and recently started sorting get both options back, with streams from Twitch, hidden channels respected and a clean switch back.');
+  // Mini player: drag, snap, resize from a corner, remember the place, follow popup choices.
+  await context.route('https://www.twitch.tv/directory/following', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;height:100vh;background:#0e0e10"><nav class="top-nav" style="height:50px"></nav><main class="twilight-main"><div class="persistent-player" data-a-player-state="mini" style="position:fixed;width:280px;height:157.5px;bottom:0;margin:10px 10px 70px;z-index:1000"><div data-a-target="video-player" class="video-player" style="width:100%;height:100%;background:#335"><video></video><button id="mini-pause" aria-label="Pause" style="position:absolute;left:120px;top:60px;width:36px;height:36px">P</button></div></div></main></body></html>` }));
+  await worker.evaluate(async () => { await chrome.storage.local.remove('miniPlayer'); });
+  const mini = await context.newPage();
+  await mini.setViewportSize({ width: 1200, height: 800 });
+  mini.on('pageerror', error => errors.push(error.message));
+  await mini.goto('https://www.twitch.tv/directory/following');
+  const box = () => mini.evaluate(() => { const r = document.querySelector('.persistent-player').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+  await mini.waitForFunction(() => document.documentElement.classList.contains('ss-mini-open'));
+  assert.deepEqual(await box(), { x: 1200 - 16 - 280, y: 800 - 16 - 158, w: 280, h: 158 }, 'Mini player starts in the bottom-right corner');
+  let pauses = 0; await mini.exposeFunction('countPause', () => { pauses++; });
+  await mini.evaluate(() => document.querySelector('#mini-pause').addEventListener('click', () => window.countPause()));
+  await mini.mouse.click(904 + 138, 626 + 78);
+  await mini.waitForTimeout(100);
+  assert.equal(pauses, 1, 'A plain click still reaches Twitch buttons in the mini player');
+  await mini.mouse.move(904 + 20, 626 + 20); await mini.mouse.down();
+  await mini.mouse.move(600, 400, { steps: 8 }); await mini.mouse.move(60, 95, { steps: 8 }); await mini.mouse.up();
+  await mini.waitForTimeout(300);
+  assert.equal(pauses, 1, 'The click that ends a drag is swallowed');
+  let moved = await box();
+  assert.deepEqual([moved.x, moved.y], [16, 66], 'Dropped near the top-left, the player snaps to the corner below the top bar');
+  assert.deepEqual(await worker.evaluate(async () => (await chrome.storage.local.get('miniPlayer')).miniPlayer), { corner: 'top-left', dx: 16, dy: 16, width: 280 });
+  const grip = await mini.locator('.ss-mini-grip[data-corner="bottom-right"]').boundingBox();
+  await mini.mouse.move(grip.x + 8, grip.y + 8); await mini.mouse.down();
+  await mini.mouse.move(grip.x + 128, grip.y + 30, { steps: 6 }); await mini.mouse.up();
+  await mini.waitForTimeout(300);
+  moved = await box();
+  assert.deepEqual([moved.x, moved.y, moved.w, moved.h], [16, 66, 400, 225], 'Resizing keeps the opposite corner still and the picture 16:9');
+  await mini.reload();
+  await mini.waitForFunction(() => document.documentElement.classList.contains('ss-mini-open'));
+  assert.deepEqual(await box(), moved, 'The mini player opens where it was left');
+  await mini.setViewportSize({ width: 900, height: 700 });
+  await mini.waitForTimeout(200);
+  assert.deepEqual(await box(), moved, 'A top-left player stays put when the window shrinks');
+  await worker.evaluate(async defaults => { await chrome.storage.local.set({ settings: { ...defaults, miniPlayerMove: false } }); }, DEFAULTS);
+  await mini.waitForFunction(() => !document.documentElement.classList.contains('ss-miniMove'));
+  assert.equal((await box()).w, 280, 'Switching it off gives the player back to Twitch');
+  await worker.evaluate(async defaults => { await chrome.storage.local.set({ settings: defaults }); }, DEFAULTS);
+  await mini.close();
+  results.push('Mini player starts bottom right, drags with a snap to corners, resizes at 16:9 from a corner, still passes clicks to Twitch buttons, remembers its place across reloads, and switches off cleanly.');
   results.push('Quality-of-life helpers filter and highlight chat, brighten dark names, add player buttons, save screenshots, run the sleep timer, set preferred quality and hide chosen channels and categories.');
+  // Smoother loading: parts Twitch adds late are hidden, placed and given room
+  // before the browser paints them, not on the next one-second pass.
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideSuggestedChannels: true, hideTurbo: true, showFarmerLink: true, hideSponsored: true, screenshotButton: true } }); });
+  await context.route('https://www.twitch.tv/smooth_fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html class="tw-root--theme-dark"><body><div id="app"></div></body></html>' }));
+  const smooth = await context.newPage();
+  smooth.on('pageerror', error => errors.push(error.message));
+  await smooth.goto('https://www.twitch.tv/smooth_fixture');
+  await smooth.waitForFunction(() => document.documentElement.classList.contains('ss-hideSuggestedChannels'));
+  // Settings classes are cached so the next load has them before storage is read.
+  assert.ok(await smooth.evaluate(() => JSON.parse(localStorage.getItem('streamshade:classes')).includes('ss-hideSuggestedChannels')));
+  const sameFrame = await smooth.evaluate(async () => {
+    document.getElementById('app').innerHTML = `<nav class="top-nav" data-a-target="top-nav-container"><div class="top-nav__menu"><div><div><button data-a-target="user-menu-toggle">me</button></div><div><button id="turbo">Try Turbo</button></div></div></div></nav>
+      <div class="side-nav"><div class="side-nav-section" id="rec"><h2>Recommended Channels</h2><a class="side-nav-card" href="/someone">x</a></div>
+        <div class="side-nav-section" id="followed"><h2>Followed Channels</h2><div><div class="side-nav-card" id="sponsored"><a class="side-nav-card__link" href="/brand"><span class="side-nav-card-promoted-bottom">Sponsored</span></a></div></div></div></div>
+      <div class="channel-root channel-root--live"><div class="channel-root__main--with-chat" style="position:relative;display:flow-root;width:640px"><div class="channel-root__player" style="position:absolute;top:0;width:640px;height:360px"><div data-a-target="video-player"><video></video><div class="player-controls__right-control-group"><button>T</button></div></div></div><div class="channel-root__info" id="info" style="min-height: 0px;">Title</div></div></div>`;
+    // Mutation callbacks run in this microtask checkpoint, before any paint.
+    await Promise.resolve(); await Promise.resolve();
+    const hidden = id => getComputedStyle(document.getElementById(id)).display === 'none';
+    return { rec: hidden('rec'), turbo: hidden('turbo'), sponsored: hidden('sponsored'), farmer: Boolean(document.querySelector('.ss-farmer-link')), buttons: document.querySelectorAll('.player-controls__right-control-group .ss-player-button').length, infoTop: Math.round(document.getElementById('info').getBoundingClientRect().top - document.querySelector('.channel-root__player').getBoundingClientRect().top) };
+  });
+  assert.deepEqual({ ...sameFrame, buttons: sameFrame.buttons > 0 }, { rec: true, turbo: true, sponsored: true, farmer: true, buttons: true, infoTop: 360 }, JSON.stringify(sameFrame));
+  // Once Twitch sets its own margin, that value wins.
+  assert.equal(await smooth.evaluate(() => { const info = document.getElementById('info'); info.style.marginTop = '300px'; return Math.round(info.getBoundingClientRect().top - document.querySelector('.channel-root__player').getBoundingClientRect().top); }), 300);
+  await smooth.close();
+  results.push('Smoother loading hides switched-off parts, adds Streamshade buttons and holds the player\'s space in the same frame Twitch adds them, and caches settings for the next load.');
   // Drops: claims only fully earned, unclaimed, unlocked drops, with the headers Twitch's page sent.
   await context.route('https://www.twitch.tv/drops/inventory', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Drops</main></body></html>' }));
   const claimsBefore = (await worker.evaluate(async () => (await chrome.storage.local.get('stats')).stats)).claims;

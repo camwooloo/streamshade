@@ -10,7 +10,7 @@ Favourites first, fewer interruptions: ad-break handling, a home page for your c
 
 ## Detailed description
 
-Streamshade 1.0 — a little less noise, a lot more live.
+Streamshade 1.1 — a little less noise, a lot more live.
 
 Make Twitch feel like your space. Streamshade brings ad-break handling, a home page built around your favourite channels, a smarter player, a calmer chat and dozens of small fixes together in one Chrome extension. Change every setting straight from the toolbar.
 
@@ -18,12 +18,20 @@ A HOME PAGE FOR YOUR CHANNELS (optional, experimental)
 • Replace Twitch's recommendations with a Watch wall: your live favourites first, then followed channels in your sidebar order.
 • Offline favourites with when they were last live, and a schedule of who is going live soon, with a Just started filter.
 • See the drops running right now with your progress, and 24/7 channels for those games first.
-• Top categories at a glance. Twitch's own recommendations come back only if you switch them on.
+• The categories you follow, with who is live in each, and top categories at a glance. Twitch's own recommendations come back only if you switch them on.
+• Centred and filling wide screens, with a Customise panel to arrange it your way.
 • Watch together: pick up to four channels and watch them side by side with one chat.
 • Choose Wall, Shelves or Compact, how many big tiles you want, and which sections to show.
 
-FAVOURITES AND GO-LIVE ALERTS
+MAKE TWITCH YOURS
+• A palette button in Twitch's top bar opens an appearance menu with a live preview.
+• OLED pitch black or another dark background, any accent colour, and Twitch's logo, Streamshade's or your own image.
+
+FAVOURITES AND A BETTER SIDEBAR
 • Star channels to pin them at the top of your sidebar, and show every followed channel instead of a shortened list.
+• Hover a live channel for a muted preview with its title, category and time live.
+• Your followed categories in the sidebar, at the top, the bottom or not at all.
+• Avatars stay put when the sidebar opens and closes, and the player no longer shifts on hover.
 • Optional desktop notifications when a favourite goes live, and a live count on the toolbar icon.
 
 CHOOSE HOW TO HANDLE AD BREAKS
@@ -39,6 +47,7 @@ A SMARTER PLAYER
 • Recover from player errors and frozen streams, and skip the mature-content prompt.
 • Rewind a live stream by a minute (when the streamer saves broadcasts).
 • Screenshot button, sleep timer, picture-in-picture and a stats overlay.
+• Drag the mini player to any corner and resize it; it remembers where you left it.
 • Remember volume per channel, scroll to change volume, volume levelling and extra hotkeys.
 • Open streams in theatre mode, show the channel in the tab title.
 
@@ -59,13 +68,15 @@ A QUIETER TWITCH
 • Hide Bits purchase buttons, the Prime crown and Turbo promotions.
 • Hide Stories and sidebar recommendations; expand the collapsed sidebar on hover.
 • Hide channels and categories you never watch from browse pages.
+• Sort Just Chatting and similar categories by viewers low to high or recently started.
 • Resume past broadcasts where you left off, play them up to 4×, or hide their lengths to avoid spoilers.
 • Show stream uptime on preview cards and pause front-page autoplay.
+• Smoother page loads: hidden parts never flash up and the page doesn't jump as Twitch fills it in.
 
 YOUR SETTINGS, EVERYWHERE
 • Every option lives in the toolbar popup, with a full settings page when you want more room.
 • Sync settings across computers with your Chrome profile, or export and import them as a file.
-• A guided setup covers the essentials when you first install.
+• A guided setup walks you through every feature when you first install.
 
 LOCAL PREFERENCES, NO ANALYTICS
 Settings stay in your browser (or your Chrome profile if you turn on sync). No Streamshade account, analytics or external proxy. Requests go only to Twitch. Go-live alerts ask for permission when you switch them on and send only your favourite channel names to Twitch. See the privacy policy for details.
@@ -84,7 +95,7 @@ Provide a customizable Twitch viewing experience by reducing playback interrupti
 
 ## Permission justification
 
-`storage`: stores viewing preferences, starred favourite channels, setup completion, and aggregate ad-break/bonus counters locally. Optional, off-by-default features also store per-channel volume, video resume positions and private chatter notes locally; turning on sync copies preferences (not those lists) to `chrome.storage.sync`. Does not persist chat messages, credentials, or playback tokens.
+`storage`: stores viewing preferences, starred favourite channels, display choices (home page layout, mini player position, background and accent colours, and an optional small logo image the user uploads), setup completion, and aggregate ad-break/bonus counters locally. Optional, off-by-default features also store per-channel volume, video resume positions and private chatter notes locally; turning on sync copies preferences (not those lists) to `chrome.storage.sync`. Does not persist chat messages, credentials, or playback tokens.
 
 `alarms`: schedules the two-minute favourites live check, only while go-live notifications or the live badge are on.
 

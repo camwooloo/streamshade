@@ -15,7 +15,11 @@ export function qolSections({ toggle, icon, select, text }) {
     toggle('sleepTimer', 'Sleep timer button', 'Pause the stream after 30, 60, 90 or 120 minutes.', 'info') +
     toggle('pipButton', 'Picture-in-picture button', 'Pop the stream out into a floating window.', 'screen') +
     toggle('autoPip', 'Picture-in-picture when switching tabs', 'Where Chrome allows it, keep watching in a floating window when you leave the tab.', 'screen') +
-    toggle('statsOverlay', 'Stats overlay', 'Show resolution, delay behind live and dropped frames in the corner of the player.', 'wave')
+    toggle('statsOverlay', 'Stats overlay', 'Show resolution, delay behind live and dropped frames in the corner of the player.', 'wave') +
+    toggle('miniPlayerMove', 'Movable mini player', 'Drag the small player you get when you leave a stream anywhere, resize it from a corner, and it stays where you left it.', 'screen') +
+    select('miniPlayerCorner', 'Mini player corner', 'Where the mini player sits until you move it. Picking one moves it there.', 'screen', [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left (Twitch default)'], ['top-right', 'Top right'], ['top-left', 'Top left']]) +
+    select('miniPlayerSize', 'Mini player size', 'Its size until you resize it. Picking one resizes it now.', 'sliders', [['small', 'Small (Twitch default)'], ['medium', 'Medium'], ['large', 'Large']]) +
+    `<div class="setting-row backup-row"><span class="setting-icon">${icon('reset')}</span><span class="setting-copy"><strong>Put the mini player back</strong><span>Forget where you dragged it and how big you made it.</span></span><span class="backup-actions"><button type="button" class="text-button" id="reset-mini-player">Reset</button></span></div>`
   ) + group('channel', 'CHANNELS & DROPS / STAY WHERE YOU ARE', 'Your channel, your call.',
     toggle('blockRaids', 'Don’t follow raids', 'Stay on the channel you chose when it raids someone.', 'shield') +
     toggle('stopOfflineAutoplay', 'Stop autoplay when a stream ends', 'Cancel “up next” countdowns and pause videos that start on an offline channel.', 'sound') +
@@ -37,7 +41,8 @@ export function qolSections({ toggle, icon, select, text }) {
     toggle('hideChatBits', 'Hide Bits and cheering in chat', 'Remove the Bits button from the chat box, plus Bits leaderboards and cheer banners.', 'spark')
   ) + group('filters', 'HIDDEN CHANNELS / NOT FOR YOU', 'Hide what you never watch.',
     text('hiddenChannels', 'Hidden channels', 'Never show these channels on browse and category pages.', 'shield', 'e.g. channelone, channeltwo') +
-    text('hiddenCategories', 'Hidden categories', 'Hide these categories and their streams, using the names Twitch shows. Put a name that contains commas on its own line.', 'shield', 'e.g. Slots, Just Chatting')
+    text('hiddenCategories', 'Hidden categories', 'Hide these categories and their streams, using the names Twitch shows. Put a name that contains commas on its own line.', 'shield', 'e.g. Slots, Just Chatting') +
+    toggle('categorySorts', 'More ways to sort categories', 'Add “Viewers (Low to High)” and “Recently Started” to categories where Twitch leaves them out, like Just Chatting.', 'sliders')
   ) + group('vods', 'VIDEOS / PICK UP WHERE YOU LEFT OFF', 'Better past broadcasts.',
     toggle('vodResume', 'Resume videos where you left off', 'Remember your place in past broadcasts. Saved in this browser only.', 'reset') +
     toggle('vodSpeedControl', 'Faster playback speeds', 'Add a speed button with up to 4× and Shift+> / Shift+< hotkeys.', 'bolt') +

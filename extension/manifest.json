@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Streamshade — Twitch companion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "homepage_url": "https://github.com/camwooloo/streamshade",
   "description": "Stay with the stream. Alternative stream playback during ads, ad muting, and automatic Drops and bonus-point claiming.",
   "minimum_chrome_version": "111",
@@ -57,12 +57,15 @@
         "content.js",
         "features.js",
         "qol.js",
-        "home.js"
+        "miniplayer.js",
+        "home.js",
+        "appearance.js"
       ],
       "css": [
         "features.css",
         "qol.css",
-        "home.css"
+        "home.css",
+        "appearance.css"
       ],
       "run_at": "document_start",
       "all_frames": true

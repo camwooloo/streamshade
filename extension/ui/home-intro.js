@@ -2,7 +2,7 @@ import { DEFAULTS, sanitizeSettings, HOME_DEFAULTS, HOME_TILES, sanitizeHome } f
 const extension = Boolean(globalThis.chrome?.storage?.local);
 let settings = { ...DEFAULTS };
 let home = sanitizeHome({});
-const sectionNames = { wall: ['Your wall', 'Live favourites first, then followed channels'], alsoLive: ['Also live', 'Everyone else you follow who is live'], offline: ['Offline favourites', 'When each favourite was last live'], schedule: ['Schedule', 'Who is going live soon, with a Just started filter'], drops: ['Drops', 'Campaigns, your progress and 24/7 channels'], categories: ['Top categories', 'The most watched games right now'], recommended: ['Twitch recommendations', 'Twitch’s own suggestions, shown below your channels'] };
+const sectionNames = { wall: ['Your wall', 'Live favourites first, then followed channels'], alsoLive: ['Also live', 'Everyone else you follow who is live'], offline: ['Offline favourites', 'When each favourite was last live'], schedule: ['Schedule', 'Who is going live soon, with a Just started filter'], followedGames: ['Categories you follow', 'The games and categories you follow on Twitch'], drops: ['Drops', 'Campaigns, your progress and 24/7 channels'], categories: ['Top categories', 'The most watched games right now'], recommended: ['Twitch recommendations', 'Twitch’s own suggestions, shown below your channels'] };
 const $ = id => document.getElementById(id);
 async function read() {
   if (extension) return (await chrome.storage.local.get('settings')).settings;

@@ -3,6 +3,7 @@ import { personalization } from './personalization.js';
 import { trackSections } from './navigation.js';
 import { githubLink } from './github-link.js';
 import { qolSections, qolNav } from './qol-settings.js';
+import { wireHomeControls } from './home-controls.js';
 const isPopup = document.body.dataset.view === 'popup';
 const extension = Boolean(globalThis.chrome?.storage?.local);
 let settings = { ...DEFAULTS };
@@ -212,6 +213,7 @@ settings = sanitizeSettings(data.settings);
 if (extension) favouriteCount = ((await chrome.storage.local.get('favourites')).favourites || []).length;
 stats = data.stats || stats;
 render();
+await wireHomeControls();
 await checkConnection();
 if (extension) {
   chrome.storage.onChanged.addListener((changes, area) => {

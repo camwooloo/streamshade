@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { DEFAULTS, ADVANCED_KEYS } from '../extension/shared.js';
@@ -7,6 +7,8 @@ const SETUP_KEYS = Object.keys(DEFAULTS).filter(key => !ADVANCED_KEYS.includes(k
 
 const extensionPath = path.resolve('dist/streamshade');
 await mkdir('artifacts', { recursive: true });
+// Start from a clean profile so favourites and home page choices from an earlier run can't leak in.
+await rm(path.resolve('.test-profile'), { recursive: true, force: true });
 const context = await chromium.launchPersistentContext(path.resolve('.test-profile'), {
   ...(process.env.STREAMSHADE_BROWSER ? { executablePath: process.env.STREAMSHADE_BROWSER } : { channel: 'chromium' }), headless: true, viewport: { width: 1440, height: 1100 },
   args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`]
@@ -63,6 +65,14 @@ try {
   // Every preference can be changed from the popup itself.
   const popupKeys = await popup.locator('[data-setting]').evaluateAll(inputs => inputs.map(input => input.dataset.setting));
   assert.deepEqual([...new Set([...popupKeys, 'mode'])].sort(), Object.keys(DEFAULTS).sort(), 'Popup must expose every preference');
+  // The experimental home page's layout, tile count and sections are in the popup too.
+  const { HOME_DEFAULTS } = await import('../extension/shared.js');
+  assert.deepEqual(await popup.locator('[data-home-section]').evaluateAll(inputs => inputs.map(input => input.dataset.homeSection)), Object.keys(HOME_DEFAULTS.sections), 'Popup must expose every home page section');
+  assert.deepEqual(await popup.locator('[data-home]').evaluateAll(inputs => inputs.map(input => input.dataset.home).sort()), ['layout', 'tiles', 'together']);
+  await popup.locator('#home-tiles').evaluate(select => { select.value = select.value === '6' ? '8' : '6'; window.__tiles = Number(select.value); select.dispatchEvent(new Event('change')); });
+  await popup.locator('#home-section-drops').evaluate(input => { if (!input.checked) input.click(); input.click(); });
+  await popup.waitForFunction(async () => { const { home } = await chrome.storage.local.get('home'); return home?.tiles === window.__tiles && home.sections.drops === false; });
+  await worker.evaluate(() => chrome.storage.local.remove('home'));
   await popup.locator('#group-player > summary').click();
   await popup.locator('#preferredQuality').selectOption('720');
   await popup.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Saved'));
@@ -500,7 +510,7 @@ try {
   await qol.waitForFunction(() => document.querySelector('.ss-sleep-button').textContent === '30m');
   await qol.evaluate(() => document.querySelector('.chat-scrollable-area__message-container').insertAdjacentHTML('beforeend', '<div class="chat-line__message" id="c6"><span data-a-user="streamelements"></span><span class="text-fragment">ad</span></div>'));
   await qol.waitForFunction(() => document.querySelector('#c6').classList.contains('ss-chat-hidden'));
-  assert.ok(await qol.locator('#c1 .ss-chat-time').count() === 0 && await qol.locator('#c6 .ss-chat-time').count() === 1, 'Only newly arrived messages get a timestamp');
+  assert.ok(await qol.locator('#c1 .ss-chat-time').count() === 0 && await qol.locator('#c6 .ss-chat-time').count() === 1, 'Only newly arrived messages get a timestamp ' + await qol.evaluate(() => [document.querySelector('#c1').outerHTML.slice(0,200), document.querySelector('#c6').outerHTML.slice(0,200)].join(' | ')));
   await qol.screenshot({ path: 'artifacts/qol-player.png', animations: 'disabled' });
   await qol.close();
   await context.route('https://www.twitch.tv/directory/all', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><div class="grid">

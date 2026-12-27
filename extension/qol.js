@@ -350,11 +350,18 @@
       if (all || !seen.has(line)) { const fresh = !seen.has(line); seen.add(line); chatLine(line, fresh && !all); }
     }
   }
+  let pageParsed = document.readyState !== 'loading';
+  // Chat lines already in the page when it finished parsing are history, even
+  // if the observer only hears about them afterwards.
+  const parsedLines = new WeakSet();
+  if (!pageParsed) document.addEventListener('DOMContentLoaded', () => { pageParsed = true; document.querySelectorAll('.chat-line__message').forEach(line => parsedLines.add(line)); }, { once: true });
   const chatObserver = new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
       if (node.nodeType !== 1) continue;
       const lines = node.matches('.chat-line__message') ? [node] : node.querySelectorAll('.chat-line__message');
-      for (const line of lines) if (!seen.has(line)) { seen.add(line); chatLine(line, true); }
+      // Lines parsed with the page itself are history, not new arrivals.
+      const fresh = pageParsed;
+      for (const line of lines) if (!seen.has(line)) { seen.add(line); chatLine(line, fresh && !parsedLines.has(line)); }
     }
   });
 

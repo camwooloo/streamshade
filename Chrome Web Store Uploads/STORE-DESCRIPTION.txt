@@ -3,8 +3,12 @@ Streamshade 1.0 — a little less noise, a lot more live.
 Make Twitch feel like your space. Streamshade brings ad-break handling, a home page built around your favourite channels, a smarter player, a calmer chat and dozens of small fixes together in one Chrome extension. Change every setting straight from the toolbar.
 
 A HOME PAGE FOR YOUR CHANNELS (optional, experimental)
-• Replace Twitch's recommendations with a wall of muted live previews from your favourite channels.
-• See the drops running right now, with 24/7 channels for those games first.
+• Replace Twitch's recommendations with a Watch wall: your live favourites first, then followed channels in your sidebar order.
+• Offline favourites with when they were last live, and a schedule of who is going live soon, with a Just started filter.
+• See the drops running right now with your progress, and 24/7 channels for those games first.
+• Top categories at a glance. Twitch's own recommendations come back only if you switch them on.
+• Watch together: pick up to four channels and watch them side by side with one chat.
+• Choose Wall, Shelves or Compact, how many big tiles you want, and which sections to show.
 
 FAVOURITES AND GO-LIVE ALERTS
 • Star channels to pin them at the top of your sidebar, and show every followed channel instead of a shortened list.
@@ -14,6 +18,8 @@ CHOOSE HOW TO HANDLE AD BREAKS
 • Smart quality: uses the bundled VAFT engine to look for a clean replacement stream at your current resolution before trying lower-quality alternatives.
 • Low-bandwidth: prefers a lighter replacement stream near 360p during ad breaks.
 • Mute ads: keeps normal ad playback and temporarily silences the video.
+• When every stream has ads, play the channel's own recording a little behind live instead of freezing.
+• Your sound comes back after the break: a replaced ad never touches the volume.
 
 A SMARTER PLAYER
 • Start every stream at your preferred quality instead of Auto.

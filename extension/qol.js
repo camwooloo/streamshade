@@ -719,7 +719,7 @@
     if (label) {
       // Put Twitch's own choice back on the button, from its menu if it changed.
       const chosen = [...document.querySelectorAll('li[id^="browse-sort-drop-down-opt"][aria-selected="true"]')].find(option => !option.hasAttribute('data-streamshade-sort'));
-      label.textContent = chosen?.textContent.trim() || label.dataset.streamshadeLabel || label.textContent;
+      label.textContent = label.dataset.streamshadeLabel || chosen?.textContent.trim() || label.textContent;
       label.removeAttribute('data-streamshade-label');
     }
     sortView = null;

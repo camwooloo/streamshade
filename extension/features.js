@@ -236,7 +236,7 @@
     const section = existing || document.createElement('div');
     section.className = 'ss-fav-section side-nav-section';
     section.setAttribute('role', 'group'); section.setAttribute('aria-label', 'Favourite Channels');
-    const heading = document.createElement('h3'); heading.className = 'ss-fav-heading'; heading.textContent = 'Favourite Channels';
+    const heading = document.createElement('h3'); heading.className = 'ss-fav-heading'; heading.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/></svg><span>Favourite Channels</span>';
     const cards = items.map(item => {
       const link = document.createElement('a');
       link.className = `ss-fav-card${item.live ? '' : ' ss-fav-card--offline'}`; link.href = `/${item.login}`; link.dataset.login = item.login;

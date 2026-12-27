@@ -5,7 +5,7 @@ export const DEFAULTS = Object.freeze({
   chatOnLeft: false, deletedStyle: 'dimmed', pauseFeatured: true,
   hideBits: false, hidePrime: false, hideTurbo: true, sidebarHover: false,
   showAllFollowed: false, hideViewerCounts: false, favouriteChannels: true, hideSponsored: true,
-  hideShoutouts: false, hideHypeTrains: false, showFarmerLink: true, hideSidebarScrollbar: true,
+  hideShoutouts: false, hideHypeTrains: false, showFarmerLink: true, hideSidebarScrollbar: true, steadySidebar: true,
   experimentalHome: false,
   // Player
   catchUpLive: true, preferredQuality: 'off', autoRecover: true, autoTheatre: false, channelVolume: false,

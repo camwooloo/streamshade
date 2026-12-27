@@ -188,3 +188,11 @@ test('settings sanitizer keeps choices and capped text, and rejects anything els
   assert.deepEqual(parseList(' Foo, bar\nfoo,, '), ['foo', 'bar']);
   assert.deepEqual([...ADVANCED_KEYS], [], 'first-run setup covers every setting');
 });
+
+test('appearance choices are sanitised', async () => {
+  const { sanitizeAppearance, sanitizeLogo, APPEARANCE_DEFAULTS } = await import('../extension/shared.js');
+  assert.deepEqual(sanitizeAppearance({ background: 'neon', accent: 'mint', customAccent: 'red', customBackground: '#ABCDEF', logo: 'clippy' }), { ...APPEARANCE_DEFAULTS, accent: 'mint', customBackground: '#abcdef' });
+  assert.equal(sanitizeLogo('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(sanitizeLogo('data:image/svg+xml;base64,PHN2Zz4='), '');
+  assert.equal(sanitizeLogo('https://example.com/logo.png'), '');
+});

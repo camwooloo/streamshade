@@ -58,12 +58,14 @@
         "features.js",
         "qol.js",
         "miniplayer.js",
-        "home.js"
+        "home.js",
+        "appearance.js"
       ],
       "css": [
         "features.css",
         "qol.css",
-        "home.css"
+        "home.css",
+        "appearance.css"
       ],
       "run_at": "document_start",
       "all_frames": true

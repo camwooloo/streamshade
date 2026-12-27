@@ -3,8 +3,9 @@ import { personalization } from './personalization.js';
 import { githubLink } from './github-link.js';
 import { qolSections } from './qol-settings.js';
 import { homeControls, wireHomeControls } from './home-controls.js';
+import { wireAppearanceControls } from './appearance-controls.js';
 const extension = Boolean(globalThis.chrome?.storage?.local);
-const stepNames = ['Welcome', 'Playback', 'Extras', 'Home page', 'Player', 'Chat', 'Sidebar', 'Browsing', 'Channels', 'Alerts & sync', 'Review'];
+const stepNames = ['Welcome', 'Playback', 'Extras', 'Home page', 'Appearance', 'Player', 'Chat', 'Sidebar', 'Browsing', 'Channels', 'Alerts & sync', 'Review'];
 const lastStep = stepNames.length - 1;
 let step = 0;
 let draft;
@@ -44,6 +45,7 @@ homeStep.innerHTML = `<span class="eyebrow">NEW · EXPERIMENTAL</span><h1 tabind
 homeStep.querySelectorAll('[data-home], [data-home-section]').forEach(node => node.closest('label')?.querySelector('.setting-icon')?.remove());
 const steps = [
   [homeStep],
+  [group('appearance')],
   [group('player'), group('vods')],
   [group('chat'), group('chat-plus')],
   [group('sidebar')],
@@ -71,6 +73,9 @@ const homeToggle = homeStep.querySelector('#experimentalHome');
 const showHomeOptions = () => { homeStep.querySelector('#setup-home-options').hidden = !homeToggle.checked; };
 homeToggle.addEventListener('change', showHomeOptions);
 wireHomeControls(homeStep);
+// Background, accent and logo are saved straight away under their own key, like in the popup.
+const appearanceStep = document.querySelector('#look-background')?.closest('.setup-step');
+if (appearanceStep) wireAppearanceControls(appearanceStep);
 const inputs = [...document.querySelectorAll('[data-choice]')];
 const choices = inputs.map(input => [input.dataset.choice, input.closest('label').querySelector('strong').textContent, input]);
 const shown = (key, input) => input.tagName === 'SELECT' ? input.selectedOptions[0]?.textContent || '' : input.tagName === 'TEXTAREA' ? (draft[key] || 'None') : draft[key] ? 'On' : 'Off';

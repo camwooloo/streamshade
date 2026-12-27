@@ -68,3 +68,7 @@ body[data-view=popup] .all-settings{margin-top:14px}
 .home-feature-more summary .icon{width:12px;height:12px;transition:transform .15s}
 .home-feature-more[open] summary .icon{transform:rotate(90deg)}
 @media(max-width:900px){.home-feature-hero{grid-template-columns:minmax(0,1fr)}.home-feature-sketch{max-width:260px}}
+
+.colour-row input[type=color]{width:44px;height:30px;padding:2px;border:1px solid #45614f;border-radius:6px;background:#24332b;cursor:pointer}
+.colour-row.muted-row{opacity:.55}
+#look-logo-preview{border-radius:5px;object-fit:contain;align-self:center}

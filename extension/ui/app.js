@@ -1,10 +1,11 @@
-import { DEFAULTS, sanitizeSettings } from '../shared.js';
+import { DEFAULTS, sanitizeSettings, sanitizeAppearance, sanitizeLogo } from '../shared.js';
 import { personalization } from './personalization.js';
 import { trackSections } from './navigation.js';
 import { githubLink } from './github-link.js';
 import { qolSections, qolNav } from './qol-settings.js';
 import { wireHomeControls } from './home-controls.js';
 import { homeFeature } from './home-settings.js';
+import { wireAppearanceControls } from './appearance-controls.js';
 const isPopup = document.body.dataset.view === 'popup';
 const extension = Boolean(globalThis.chrome?.storage?.local);
 let settings = { ...DEFAULTS };
@@ -60,7 +61,7 @@ if (!isPopup) {
   document.querySelector('#protection').insertAdjacentHTML('afterend', homeFeature(toggle, icon));
   document.querySelector('#extras').insertAdjacentHTML('afterend', personalization(toggle, icon) + extraSections());
   const aboutLink = document.querySelector('.sidebar nav a[href="#about"]');
-  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>${qolNav.map(([id, symbol, label]) => `<a class="nav-link" href="#${id}">${icon(symbol)} ${label}</a>`).join('')}`);
+  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#appearance">${icon('spark')} Appearance</a><a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>${qolNav.map(([id, symbol, label]) => `<a class="nav-link" href="#${id}">${icon(symbol)} ${label}</a>`).join('')}`);
   const sidebar = document.querySelector('.sidebar');
   const content = document.createElement('div');
   content.className = 'sidebar-content';
@@ -81,7 +82,7 @@ if (isPopup) {
     details.className = 'popup-group'; details.id = `group-${section.id}`;
     const summary = document.createElement('summary');
     const label = (section.querySelector('.eyebrow')?.textContent || '').replace(/^\d+\s*\/\s*/, '').split('/')[0].trim();
-    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting]').length}</small>${icon('chevron')}`;
+    summary.innerHTML = `<span>${label.charAt(0) + label.slice(1).toLowerCase()}</span><small>${section.querySelectorAll('[data-setting], [data-appearance]').length}</small>${icon('chevron')}`;
     details.append(summary, section.querySelector('.settings-list'));
     section.replaceWith(details);
   }
@@ -185,8 +186,8 @@ document.querySelector('#reset-stats')?.addEventListener('click', async () => {
 });
 let favouriteCount = 0;
 document.querySelector('#export-settings')?.addEventListener('click', async () => {
-  const data = extension ? await chrome.storage.local.get(['settings', 'favourites']) : await readData();
-  const file = { app: 'streamshade', version: extension ? chrome.runtime.getManifest().version : 'preview', exportedAt: new Date().toISOString(), settings: sanitizeSettings(data.settings), favourites: Array.isArray(data.favourites) ? data.favourites : [] };
+  const data = extension ? await chrome.storage.local.get(['settings', 'favourites', 'appearance', 'appearanceLogo']) : await readData();
+  const file = { app: 'streamshade', version: extension ? chrome.runtime.getManifest().version : 'preview', exportedAt: new Date().toISOString(), settings: sanitizeSettings(data.settings), favourites: Array.isArray(data.favourites) ? data.favourites : [], appearance: sanitizeAppearance(data.appearance), appearanceLogo: sanitizeLogo(data.appearanceLogo) };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
   link.download = `streamshade-settings-${new Date().toISOString().slice(0, 10)}.json`;
@@ -199,7 +200,7 @@ document.querySelector('#import-file')?.addEventListener('change', async event =
   const [file] = event.target.files; event.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 200000) throw new Error('too large');
+    if (file.size > 600000) throw new Error('too large');
     const data = JSON.parse(await file.text());
     if (data?.app !== 'streamshade' || typeof data.settings !== 'object') throw new Error('not a Streamshade file');
     const imported = sanitizeSettings(data.settings);
@@ -207,7 +208,10 @@ document.querySelector('#import-file')?.addEventListener('change', async event =
     if (extension) { const granted = await chrome.permissions?.contains(livePermissions).catch(() => false); if (!granted) { imported.liveNotifications = false; imported.liveBadge = false; } }
     const favourites = Array.isArray(data.favourites) ? data.favourites.filter(item => /^[a-z0-9_]{1,25}$/.test(item?.login)).slice(0, 100).map(item => ({ login: item.login, name: String(item.name || item.login).slice(0, 25), avatar: /^https:\/\/static-cdn\.jtvnw\.net\//.test(item.avatar || '') ? item.avatar : '' })) : null;
     settings = imported;
-    if (extension) await chrome.storage.local.set(favourites?.length ? { settings, favourites } : { settings });
+    const extra = {};
+    if (data.appearance && typeof data.appearance === 'object') extra.appearance = sanitizeAppearance(data.appearance);
+    if (sanitizeLogo(data.appearanceLogo)) extra.appearanceLogo = data.appearanceLogo;
+    if (extension) await chrome.storage.local.set(favourites?.length ? { settings, favourites, ...extra } : { settings, ...extra });
     else localStorage.setItem('streamshade-preview', JSON.stringify({ settings, stats }));
     render(); toast('Settings imported.');
   } catch { toast('That file could not be imported.'); }
@@ -231,6 +235,7 @@ if (extension) favouriteCount = ((await chrome.storage.local.get('favourites')).
 stats = data.stats || stats;
 render();
 await wireHomeControls();
+await wireAppearanceControls();
 await checkConnection();
 if (extension) {
   chrome.storage.onChanged.addListener((changes, area) => {

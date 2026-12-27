@@ -1,6 +1,10 @@
+import { appearanceControls } from './appearance-controls.js';
 export function personalization(toggle, icon) {
   const group = (id, label, title, content) => `<section class="extras-panel personalization-panel" id="${id}"><div class="section-heading"><div><span class="eyebrow">${label}</span><h2>${title}</h2></div></div><div class="settings-list">${content}</div></section>`;
-  return group('chat', 'CHAT / THE WAY YOU LIKE IT', 'A nicer place to hang out.',
+  return group('appearance', 'APPEARANCE / MAKE IT YOURS', 'Your colours, your logo.',
+    toggle('showAppearanceButton', 'Appearance button in the top bar', 'A palette button next to your profile picture opens these choices on Twitch, with a live preview.', 'spark') +
+    appearanceControls(icon)
+  ) + group('chat', 'CHAT / THE WAY YOU LIKE IT', 'A nicer place to hang out.',
     toggle('alternatingChat', 'Alternating message backgrounds', 'Subtle stripes make busy conversations easier to follow.', 'wave') +
     toggle('hideChatScrollbar', 'Hide the chat scrollbar', 'A cleaner chat column. Scrolling still works normally.', 'sliders') +
     toggle('chatOnLeft', 'Move chat to the left', 'Put chat left of the player and the channel sidebar on the right.', 'screen') +

@@ -157,6 +157,21 @@ async function showHomeIntro(key, on) {
 }
 document.querySelectorAll('textarea[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.value })));
 document.querySelectorAll('select[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.value })));
+// Picking a mini player corner or size moves or resizes the player now, so
+// drop that part of the spot it was dragged to.
+async function forgetMiniPlayer(parts) {
+  if (!extension) return;
+  const { miniPlayer = {} } = await chrome.storage.local.get('miniPlayer').catch(() => ({}));
+  const next = { ...miniPlayer };
+  for (const part of parts) delete next[part];
+  await chrome.storage.local.set({ miniPlayer: next }).catch(() => {});
+}
+document.querySelector('select[data-setting="miniPlayerCorner"]')?.addEventListener('change', () => forgetMiniPlayer(['corner', 'dx', 'dy']));
+document.querySelector('select[data-setting="miniPlayerSize"]')?.addEventListener('change', () => forgetMiniPlayer(['width']));
+document.querySelector('#reset-mini-player')?.addEventListener('click', async () => {
+  if (extension) await chrome.storage.local.remove('miniPlayer').catch(() => {});
+  toast('Mini player reset.');
+});
 document.querySelectorAll('input[name="mode"]').forEach(input => input.addEventListener('change', () => save({ mode: input.value })));
 for (const id of ['open-settings', 'all-settings', 'customize-link']) document.getElementById(id)?.addEventListener('click', event => {
   if (extension) { event.preventDefault(); chrome.runtime.openOptionsPage(); }

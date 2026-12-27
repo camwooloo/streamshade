@@ -44,7 +44,7 @@ When no clean backup is available, the default fallback mutes the ad. You can tu
 | **Less promotion** | Hide Bits buying, the Prime crown, and Turbo promotions, including **Try 1-Month Ad-Free**. |
 | **Browsing** | Stream-preview uptime and an option to pause featured front-page autoplay. |
 | **New home page (experimental, off by default)** | Replace the Twitch front page with your own channels: live favourites on a wall, followed channels in sidebar order, a schedule with a Just started filter, drops with your progress and 24/7 channels first, and top categories. Choose Wall, Shelves or Compact, the tile count and each section; Twitch recommendations come back only if you switch them on. Watch together opens up to four channels side by side with one chat. Has its own guide page. |
-| **Player** | Preferred quality, catch up to live, error recovery, rewind, screenshot, sleep timer, picture-in-picture, stats overlay, per-channel volume, volume levelling, scroll volume and extra hotkeys. |
+| **Player** | Preferred quality, catch up to live, error recovery, rewind, screenshot, sleep timer, picture-in-picture, stats overlay, a movable and resizable mini player, per-channel volume, volume levelling, scroll volume and extra hotkeys. |
 | **Channels & drops** | Don't follow raids, stop offline autoplay, channel in the tab title, and keep earning drops by switching to another stream in the same category. |
 | **Chat filters** | Highlight mentions and words; hide words, users, bots, badges, pins, predictions, Bits and cheering; timestamps, text size, readable names and private notes. |
 | **Videos** | Resume where you left off, speeds up to 4×, and hide lengths to avoid spoilers. |

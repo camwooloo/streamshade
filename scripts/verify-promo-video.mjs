@@ -19,12 +19,12 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(()=>document.querySelector('video').readyState>=2);
   const metadata=await page.locator('video').evaluate(v=>({width:v.videoWidth,height:v.videoHeight,duration:v.duration,error:v.error?.message || null}));
-  assert.equal(metadata.width,1920);assert.equal(metadata.height,1080);assert.ok(Math.abs(metadata.duration-30)<0.1);assert.equal(metadata.error,null);
-  for(const seconds of [2.3,8,14.6,21,28]) {
+  assert.equal(metadata.width,1920);assert.equal(metadata.height,1080);assert.ok(Math.abs(metadata.duration-33)<0.1);assert.equal(metadata.error,null);
+  for(const seconds of [3,8,13,19,24,30]) {
     await page.locator('video').evaluate((v,t)=>new Promise((resolve,reject)=>{v.addEventListener('seeked',resolve,{once:true});v.addEventListener('error',reject,{once:true});v.currentTime=t;}),seconds);
     assert.equal(await page.locator('video').evaluate(v=>v.error),null);
     await page.screenshot({path:`artifacts/video-preview/decoded-${seconds}.png`});
   }
-  await writeFile('Chrome Web Store Uploads/video-validation.json',JSON.stringify({...metadata,bytes:video.length,decodedSceneSamples:[2.3,8,14.6,21,28]},null,2));
+  await writeFile('Chrome Web Store Uploads/video-validation.json',JSON.stringify({...metadata,bytes:video.length,decodedSceneSamples:[3,8,13,19,24,30]},null,2));
   console.log(JSON.stringify(metadata));
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -18,7 +18,7 @@ function Background() {
     <div style={{position:'absolute',right:140,top:145,color:mint,fontSize:45,opacity:.55,transform:`rotate(${frame / 8}deg)`}}>+</div>
     <div style={{position:'absolute',left:110,bottom:84,width:1700,height:1,background:'#34483b'}} />
     <div style={{position:'absolute',left:110,bottom:45,...mono,fontSize:13,letterSpacing:2}}>STREAMSHADE · YOUR TWITCH COMPANION</div>
-    <div style={{position:'absolute',left:110,bottom:84,width:1700*(frame/899),height:2,background:mint}} />
+    <div style={{position:'absolute',left:110,bottom:84,width:1700*(frame/989),height:2,background:mint}} />
   </AbsoluteFill>;
 }
 function Brand({large = false}) {
@@ -38,22 +38,46 @@ function Picture({src, width, left, top, tilt=0, delay=8}) {
   return <div style={{position:'absolute',width,left,top,padding:12,border:'1px solid #63846b',borderRadius:20,background:'#1c2d23',boxShadow:'0 35px 100px #0006',opacity:p,transform:`translateY(${(1-p)*60}px) rotate(${tilt*(1-p*.45)}deg) scale(${.97+p*.03})`}}><Img src={staticFile(src)} style={{display:'block',width:'100%',borderRadius:10}}/></div>;
 }
 function Intro() {
-  return <Scene duration={135}>
+  return <Scene duration={120}>
     <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
-    <div style={{position:'absolute',left:110,top:310}}>
-      <Text style={mono}>MAKE YOURSELF AT HOME ON TWITCH</Text>
+    <div style={{position:'absolute',left:110,top:300}}>
+      <Text style={mono}>STREAMSHADE 1.0 · MAKE YOURSELF AT HOME ON TWITCH</Text>
       <Text delay={7} style={{fontSize:126,letterSpacing:-6,lineHeight:1.06,marginTop:35}}>A little less noise.</Text>
       <Text delay={20} style={{fontSize:126,letterSpacing:-6,lineHeight:1.06,color:mint}}>A lot more live.</Text>
-      <Text delay={36} style={{fontSize:31,color:muted,marginTop:40}}>Stream protection. A calmer interface. Your choice.</Text>
+      <Text delay={36} style={{fontSize:31,color:muted,marginTop:40}}>Your channels first. Fewer interruptions. Every setting one click away.</Text>
     </div>
+  </Scene>;
+}
+function Home() {
+  return <Scene duration={210}>
+    <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
+    <div style={{position:'absolute',left:110,top:280,width:560}}>
+      <Text style={mono}>01 / NEW HOME PAGE</Text>
+      <Text delay={5} style={{fontSize:86,lineHeight:1.08,letterSpacing:-4,marginTop:28}}>Your channels,<br/><span style={{color:mint}}>front and centre.</span></Text>
+      <Text delay={18} style={{fontSize:27,color:muted,lineHeight:1.8,marginTop:32}}>Live favourites on a Watch wall.<br/>Schedule, drops and top categories.<br/>Watch up to four streams together.</Text>
+      <Text delay={30} style={{...mono,fontSize:15,marginTop:30}}>OPTIONAL · NO RECOMMENDATIONS UNLESS YOU WANT THEM</Text>
+    </div>
+    <Picture src="home.png" width={1120} left={720} top={190} tilt={-1.2}/>
+  </Scene>;
+}
+function Favourites() {
+  return <Scene duration={165}>
+    <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
+    <div style={{position:'absolute',left:110,top:295,width:640}}>
+      <Text style={mono}>02 / FAVOURITES AND REWARDS</Text>
+      <Text delay={5} style={{fontSize:92,lineHeight:1.08,letterSpacing:-4,marginTop:28}}>Favourites<br/><span style={{color:mint}}>first.</span></Text>
+      <Text delay={18} style={{fontSize:27,color:muted,lineHeight:1.8,marginTop:32}}>Star channels to pin them at the top.<br/>Get an alert when they go live.<br/>Drops and bonus points claim themselves.</Text>
+    </div>
+    <Picture src="favourites.png" width={420} left={820} top={250} tilt={-2} delay={6}/>
+    <Picture src="quick.png" width={470} left={1330} top={150} tilt={2} delay={18}/>
   </Scene>;
 }
 function Playback() {
   const f=useCurrentFrame();
-  return <Scene duration={210}>
+  return <Scene duration={165}>
     <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
     <div style={{position:'absolute',left:110,top:290,width:920}}>
-      <Text style={mono}>01 / CHOOSE YOUR FLOW</Text>
+      <Text style={mono}>03 / CHOOSE YOUR FLOW</Text>
       <Text delay={6} style={{fontSize:100,lineHeight:1.1,letterSpacing:-4,marginTop:27}}>Stay with<br/><span style={{color:mint}}>the stream.</span></Text>
       {['Smart quality — try clean replacements','Low-bandwidth — prefer a lighter stream','Mute ads — keep playback, silence ads'].map((line,i)=><Text key={line} delay={20+i*12} style={{fontSize:27,color:muted,marginTop:i===0?40:19,display:'flex',gap:17}}><span style={{color:mint}}>↗</span>{line}</Text>)}
       <Text delay={30} style={{fontSize:23,color:muted,maxWidth:780,lineHeight:1.6,marginTop:35}}>Clean streams and higher resolutions depend on Twitch.<br/>Replacement playback is not guaranteed.</Text>
@@ -63,25 +87,14 @@ function Playback() {
   </Scene>;
 }
 function Chat() {
-  return <Scene duration={180}>
+  return <Scene duration={165}>
     <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
     <div style={{position:'absolute',left:110,top:295,width:620}}>
-      <Text style={mono}>02 / MAKE ROOM FOR THE GOOD BITS</Text>
-      <Text delay={5} style={{fontSize:85,lineHeight:1.09,letterSpacing:-3.8,marginTop:30}}>Your chat.<br/><span style={{color:mint}}>Your sidebar.</span></Text>
-      <Text delay={18} style={{fontSize:28,color:muted,lineHeight:1.85,marginTop:33}}>Style your messages.<br/>Expand channels on hover.<br/>Hide recommendations and promotions.</Text>
+      <Text style={mono}>04 / A SMARTER PLAYER, A CALMER CHAT</Text>
+      <Text delay={5} style={{fontSize:85,lineHeight:1.09,letterSpacing:-3.8,marginTop:30}}>Only the chat<br/><span style={{color:mint}}>you want.</span></Text>
+      <Text delay={18} style={{fontSize:28,color:muted,lineHeight:1.85,marginTop:33}}>Hide spoilers, bots and clutter.<br/>Preferred quality, rewind, sleep timer.<br/>Every setting in the toolbar popup.</Text>
     </div>
-    <Picture src="chat.png" width={1040} left={795} top={215} tilt={-1.6}/>
-  </Scene>;
-}
-function Setup() {
-  return <Scene duration={210}>
-    <div style={{position:'absolute',left:110,top:76}}><Brand /></div>
-    <div style={{position:'absolute',left:110,top:295,width:650}}>
-      <Text style={mono}>03 / A FEW LITTLE UPGRADES</Text>
-      <Text delay={5} style={{fontSize:89,lineHeight:1.09,letterSpacing:-4,marginTop:30}}>Make it yours.<br/><span style={{color:mint}}>From day one.</span></Text>
-      <Text delay={18} style={{fontSize:27,color:muted,lineHeight:1.85,marginTop:33}}>A guided setup for every preference.<br/>Optional bonus-point claiming.<br/>Local settings. No analytics.</Text>
-    </div>
-    <Picture src="setup.png" width={990} left={835} top={220} tilt={1.5}/>
+    <Picture src="chat.png" width={740} left={980} top={175} tilt={-1.6}/>
   </Scene>;
 }
 function Outro() {
@@ -97,11 +110,12 @@ function Outro() {
 function Promo() {
   return <AbsoluteFill style={{fontFamily:'Manrope',color:'#edf3ee',fontWeight:600}}>
     <Background/>
-    <Sequence from={0} durationInFrames={135} premountFor={30}><Intro/></Sequence>
-    <Sequence from={135} durationInFrames={210} premountFor={30}><Playback/></Sequence>
-    <Sequence from={345} durationInFrames={180} premountFor={30}><Chat/></Sequence>
-    <Sequence from={525} durationInFrames={210} premountFor={30}><Setup/></Sequence>
-    <Sequence from={735} durationInFrames={165} premountFor={30}><Outro/></Sequence>
+    <Sequence from={0} durationInFrames={120} premountFor={30}><Intro/></Sequence>
+    <Sequence from={120} durationInFrames={210} premountFor={30}><Home/></Sequence>
+    <Sequence from={330} durationInFrames={165} premountFor={30}><Favourites/></Sequence>
+    <Sequence from={495} durationInFrames={165} premountFor={30}><Playback/></Sequence>
+    <Sequence from={660} durationInFrames={165} premountFor={30}><Chat/></Sequence>
+    <Sequence from={825} durationInFrames={165} premountFor={30}><Outro/></Sequence>
   </AbsoluteFill>;
 }
-registerRoot(() => <Composition id="StreamshadePromo" component={Promo} width={1920} height={1080} fps={30} durationInFrames={900}/>);
+registerRoot(() => <Composition id="StreamshadePromo" component={Promo} width={1920} height={1080} fps={30} durationInFrames={990}/>);

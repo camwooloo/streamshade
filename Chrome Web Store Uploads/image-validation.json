@@ -7,13 +7,6 @@
     "format": "24-bit PNG, no alpha"
   },
   {
-    "filename": "Screenshot-03-Chat-and-Sidebar-1280x800.png",
-    "width": 1280,
-    "height": 800,
-    "channels": 3,
-    "format": "24-bit PNG, no alpha"
-  },
-  {
     "filename": "Screenshot-05-Guided-Setup-1280x800.png",
     "width": 1280,
     "height": 800,
@@ -28,7 +21,14 @@
     "format": "24-bit PNG, no alpha"
   },
   {
-    "filename": "Screenshot-04-Browse-and-Declutter-1280x800.png",
+    "filename": "Screenshot-03-Player-Upgrades-1280x800.png",
+    "width": 1280,
+    "height": 800,
+    "channels": 3,
+    "format": "24-bit PNG, no alpha"
+  },
+  {
+    "filename": "Screenshot-04-Chat-Filters-1280x800.png",
     "width": 1280,
     "height": 800,
     "channels": 3,

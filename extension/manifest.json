@@ -6,7 +6,8 @@
   "description": "Stay with the stream. Alternative stream playback during ads, ad muting, and automatic bonus-point claiming.",
   "minimum_chrome_version": "111",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
   ],
   "background": {
     "service_worker": "background.js",
@@ -54,10 +55,12 @@
         "config.js",
         "content.js",
         "features.js",
+        "qol.js",
         "home.js"
       ],
       "css": [
         "features.css",
+        "qol.css",
         "home.css"
       ],
       "run_at": "document_start",
@@ -66,5 +69,11 @@
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
-  }
+  },
+  "optional_permissions": [
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "https://gql.twitch.tv/*"
+  ]
 }

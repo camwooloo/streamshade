@@ -6,7 +6,7 @@ Streamshade — Twitch companion
 
 ## Short description
 
-Customize Twitch with VAFT stream protection, quieter navigation, chat styling, and optional bonus-point claiming.
+Favourites first, fewer interruptions: ad-break handling, a smarter player, chat filters and every setting in one popup.
 
 ## Detailed description
 
@@ -39,7 +39,11 @@ Provide a customizable Twitch viewing experience by reducing playback interrupti
 
 ## Permission justification
 
-`storage`: stores viewing preferences, starred favourite channels, setup completion, and aggregate ad-break/bonus counters locally. Does not persist browsing history, chat messages, credentials, or playback tokens.
+`storage`: stores viewing preferences, starred favourite channels, setup completion, and aggregate ad-break/bonus counters locally. Optional, off-by-default features also store per-channel volume, video resume positions and private chatter notes locally; turning on sync copies preferences (not those lists) to `chrome.storage.sync`. Does not persist chat messages, credentials, or playback tokens.
+
+`alarms`: schedules the two-minute favourites live check, only while go-live notifications or the live badge are on.
+
+Optional `notifications` and `https://gql.twitch.tv/*`: requested at runtime only when the person switches on go-live notifications or the live badge. Used to look up whether favourite channels are live and show a notification.
 
 Twitch content-script access: runs on www.twitch.tv, player.twitch.tv, and m.twitch.tv to apply the selected player and interface features. No all-sites access is requested.
 

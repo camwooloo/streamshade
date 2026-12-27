@@ -24,11 +24,15 @@ Automatic bonus claiming, when enabled, clicks the available Twitch channel-poin
 
 ## What is stored locally
 
-The extension stores preferences, the favourite channels you star (channel login, display name and Twitch avatar URL), first-run setup timestamps/completion, and aggregate counts of detected ad breaks and observed bonus claims in this browser's extension storage. It does not store a history of visited channels, chat messages, session headers, passwords, or playback tokens there.
+The extension stores preferences, the favourite channels you star (channel login, display name and Twitch avatar URL), first-run setup timestamps/completion, and aggregate counts of detected ad breaks and observed bonus claims in this browser's extension storage. It does not store chat messages, session headers, passwords, or playback tokens there.
+
+Some optional features, all off by default, keep small lists in the same local storage so they can work: "Remember volume per channel" keeps a volume level for up to 200 channel names, "Resume videos" keeps a playback position for up to 300 video IDs (removed after 90 days), and "Private notes on chatters" keeps the notes you write for up to 500 usernames. Turning a feature off stops new entries; uninstalling removes them.
+
+If you turn on "Sync settings across computers", your preferences (not the lists above) are copied to Chrome's own sync storage for your Chrome profile, which Google handles under its own policies.
 
 ## Sharing and network requests
 
-Streamshade has no analytics endpoint, advertising service, external proxy, or publisher-operated data backend. It does not sell user data or use it for advertising. Playback and optional uptime requests go directly to Twitch and its content-delivery services over HTTPS. Twitch handles those requests under its own policies. Fonts and extension assets are bundled locally.
+Streamshade has no analytics endpoint, advertising service, external proxy, or publisher-operated data backend. It does not sell user data or use it for advertising. Playback, optional uptime, rewind, drops-category and go-live requests go directly to Twitch and its content-delivery services over HTTPS. Go-live notifications and the live badge are opt-in: Chrome asks for the notifications and gql.twitch.tv permissions when you switch them on, and every two minutes the extension sends only the names of your favourite channels to Twitch to see which are live. Twitch handles those requests under its own policies. Fonts and extension assets are bundled locally.
 
 Data is used only to deliver the enabled viewing features. It is not transferred to the publisher for unrelated processing.
 
@@ -36,7 +40,7 @@ Streamshade's use of user data follows the Chrome Web Store User Data Policy, in
 
 ## Your controls
 
-Change individual features in All settings or pause the extension from the popup. Reset aggregate counters in All settings. Closing Twitch tabs discards their transient memory; uninstalling the extension removes its local extension storage. If you revisit this setup guide, choices are applied only when you finish it.
+Change individual features from the toolbar popup or the settings page, or pause the extension from the popup. Export your settings to a file whenever you like. Reset aggregate counters in All settings. Closing Twitch tabs discards their transient memory; uninstalling the extension removes its local extension storage. If you revisit this setup guide, choices are applied only when you finish it.
 
 ## Contact and changes
 

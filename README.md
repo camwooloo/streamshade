@@ -44,6 +44,12 @@ When no clean backup is available, the default fallback mutes the ad. You can tu
 | **Less promotion** | Hide Bits buying, the Prime crown, and Turbo promotions, including **Try 1-Month Ad-Free**. |
 | **Browsing** | Stream-preview uptime and an option to pause featured front-page autoplay. |
 | **New home page (experimental, off by default)** | Replace the Twitch front page with your own channels: live favourites on a wall, followed channels in sidebar order, a schedule with a Just started filter, drops with your progress and 24/7 channels first, and top categories. Choose Wall, Shelves or Compact, the tile count and each section; Twitch recommendations come back only if you switch them on. Watch together opens up to four channels side by side with one chat. Has its own guide page. |
+| **Player** | Preferred quality, catch up to live, error recovery, rewind, screenshot, sleep timer, picture-in-picture, stats overlay, per-channel volume, volume levelling, scroll volume and extra hotkeys. |
+| **Channels & drops** | Don't follow raids, stop offline autoplay, channel in the tab title, and keep earning drops by switching to another stream in the same category. |
+| **Chat filters** | Highlight mentions and words; hide words, users, bots, badges, pins, predictions, Bits and cheering; timestamps, text size, readable names and private notes. |
+| **Videos** | Resume where you left off, speeds up to 4×, and hide lengths to avoid spoilers. |
+| **Favourites alerts** | Optional go-live desktop notifications and a live count on the toolbar icon. |
+| **Backup & sync** | Sync settings through your Chrome profile, or export and import them as a file. |
 | **First-run setup** | Seven steps covering every playback, extras, chat, sidebar, and browsing preference, with a review before saving. |
 
 Bonus claiming only clicks the available bonus button; it never spends points or redeems rewards. Deleted-message styles can retain text received while enabled in the current tab, but cannot recover messages deleted before they arrived. 7TV emote rendering is not included.
@@ -103,11 +109,12 @@ Keep the extracted folder in place. Chrome remembers your installation across re
 
 [Read the privacy policy →](store/PRIVACY.md)
 
-- **One extension API permission:** `storage`. Content scripts run on `www.twitch.tv`, `player.twitch.tv`, and `m.twitch.tv`.
+- **Extension API permissions:** `storage` and `alarms`. Go-live alerts ask for `notifications` and `gql.twitch.tv` access only when you switch them on. Content scripts run on `www.twitch.tv`, `player.twitch.tv`, and `m.twitch.tv`.
 - **Local preferences:** settings, favourite channels, setup completion, and aggregate counters stay in your browser.
 - **No analytics, account, or external proxy.** Fonts, icons, and blocker logic are bundled.
 - **Twitch requests stay with Twitch:** playback URLs, tokens, and existing session headers are processed in page/worker memory for playback. Optional uptime uses Twitch data and bounded Twitch API lookups.
-- **No persistent chat or channel history.** Deleted-message text is held only in a bounded in-memory cache in the active tab.
+- **Optional local lists:** per-channel volume, video resume positions and chatter notes are stored only if you turn those features on.
+- **No persistent chat history.** Deleted-message text is held only in a bounded in-memory cache in the active tab.
 
 The counters report detected ad breaks and observed bonus-button claims. They do not prove that every ad was blocked or measure the number of points awarded.
 

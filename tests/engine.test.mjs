@@ -162,7 +162,12 @@ test('signed-out GQL requests never send an Authorization header', () => {
 test('manifest uses MV3, Twitch-only content scripts, and no broad API permissions', async () => {
   const manifest = JSON.parse(await readFile('extension/manifest.json', 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['storage']);
+  // alarms carries no install warning; notifications and gql.twitch.tv are only
+  // requested at runtime when go-live notifications or the live badge are switched on.
+  assert.deepEqual(manifest.permissions, ['storage', 'alarms']);
+  assert.deepEqual(manifest.optional_permissions, ['notifications']);
+  assert.deepEqual(manifest.optional_host_permissions, ['https://gql.twitch.tv/*']);
+  assert.equal(manifest.host_permissions, undefined);
   assert.ok(manifest.content_scripts.every(script => script.matches.every(match => /^https:\/\/(www|m|player)\.twitch\.tv\//.test(match))));
   assert.equal(manifest.content_scripts[0].world, 'MAIN');
   assert.doesNotMatch(source, /\beval\s*\(|new Function\s*\(/);
@@ -171,4 +176,15 @@ test('manifest uses MV3, Twitch-only content scripts, and no broad API permissio
   assert.doesNotMatch(source, /^\s*checkForUpdate\(\);/m);
   // Worker headers are interpolated as JSON literals, never quote concatenation.
   assert.doesNotMatch(source, /"'" \+ (GQLDeviceID|AuthorizationHeader|ClientIntegrityHeader|ClientVersion|ClientSession)/);
+});
+test('settings sanitizer keeps choices and capped text, and rejects anything else', async () => {
+  const { sanitizeSettings: clean, parseList, ADVANCED_KEYS } = await import('../extension/shared.js');
+  const value = clean({ preferredQuality: '720', chatFontSize: '99', chatHideWords: 'spoiler,\u0007 ping', hiddenChannels: 'x'.repeat(5000), catchUpLive: 'yes' });
+  assert.equal(value.preferredQuality, '720');
+  assert.equal(value.chatFontSize, 'default');
+  assert.equal(value.chatHideWords, 'spoiler, ping');
+  assert.equal(value.hiddenChannels.length, 1200);
+  assert.equal(value.catchUpLive, true);
+  assert.deepEqual(parseList(' Foo, bar\nfoo,, '), ['foo', 'bar']);
+  assert.ok(ADVANCED_KEYS.includes('liveNotifications') && !ADVANCED_KEYS.includes('sidebarHover'));
 });

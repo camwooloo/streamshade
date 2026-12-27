@@ -27,6 +27,9 @@
     const cached = JSON.parse(localStorage.getItem(classCacheKey) || '[]');
     if (Array.isArray(cached)) document.documentElement?.classList.add(...cached.filter(name => /^ss-[\w-]+$/.test(name)));
   } catch {}
+  let followedGames = null;
+  let gamesAsked = 0;
+  let gamesSignature = '';
 
   function applySettings() {
     root = document.documentElement;
@@ -231,7 +234,10 @@
     const nav = sidebar;
     const existing = document.querySelector('.ss-fav-section');
     if (!nav || !settings.enabled || !settings.favouriteChannels || !favourites.length) { existing?.remove(); favouriteSignature = ''; return; }
-    const anchor = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section');
+    const followedSection = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section:not(.ss-fav-section):not(.ss-cat-section)');
+    const categories = nav.querySelector('.ss-cat-section');
+    // Favourites stay first when followed categories sit at the top too.
+    const anchor = categories && categories.nextElementSibling === followedSection ? categories : followedSection;
     if (!anchor) return;
     const collapsed = Boolean(sidebarCollapsed());
     const items = favourites.map((item, order) => {
@@ -245,7 +251,7 @@
     const section = existing || document.createElement('div');
     section.className = 'ss-fav-section side-nav-section';
     section.setAttribute('role', 'group'); section.setAttribute('aria-label', 'Favourite Channels');
-    const heading = document.createElement('h3'); heading.className = 'ss-fav-heading'; heading.textContent = 'Favourite Channels';
+    const heading = document.createElement('h3'); heading.className = 'ss-fav-heading'; heading.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/></svg><span>Favourite Channels</span>';
     const cards = items.map(item => {
       const link = document.createElement('a');
       link.className = `ss-fav-card${item.live ? '' : ' ss-fav-card--offline'}`; link.href = `/${item.login}`; link.dataset.login = item.login;
@@ -273,6 +279,166 @@
     section.replaceChildren(heading, ...cards);
     if (section.nextElementSibling !== anchor) anchor.before(section);
   }
+  // Followed categories come from page-data.js, which shares the request with
+  // the home page and caches it for five minutes.
+  function askFollowedGames() {
+    if (!sidebar || !settings.enabled || settings.followedCategories === 'off' || Date.now() - gamesAsked < 300000) return;
+    gamesAsked = Date.now();
+    window.postMessage({ source: 'streamshade:content', type: 'followed-games' }, location.origin);
+  }
+  function compactCount(value) {
+    if (value >= 1e6) return `${(value / 1e6).toFixed(value >= 1e7 ? 0 : 1).replace(/\.0$/, '')}M`;
+    if (value >= 1e3) return `${(value / 1e3).toFixed(value >= 1e5 ? 0 : 1).replace(/\.0$/, '')}K`;
+    return String(value);
+  }
+  function renderCategories() {
+    const nav = sidebar;
+    const existing = document.querySelector('.ss-cat-section');
+    const place = settings.followedCategories;
+    if (!nav || !settings.enabled || place === 'off' || !followedGames?.length) { existing?.remove(); gamesSignature = ''; return; }
+    const followed = nav.querySelector('[data-streamshade-section="followed"]') || nav.querySelector('.side-nav-section:not(.ss-fav-section):not(.ss-cat-section)');
+    if (!followed?.parentElement) return;
+    const parent = followed.parentElement;
+    const collapsed = Boolean(sidebarCollapsed());
+    const signature = JSON.stringify([collapsed, place, followedGames]);
+    const before = place === 'top' ? followed : null;
+    const placed = existing && existing.parentElement === parent && (before ? existing.nextElementSibling === before : !existing.nextElementSibling);
+    if (placed && signature === gamesSignature) return;
+    const section = existing || document.createElement('div');
+    if (signature !== gamesSignature) {
+      gamesSignature = signature;
+      section.className = 'ss-cat-section side-nav-section';
+      section.setAttribute('role', 'group'); section.setAttribute('aria-label', 'Followed Categories');
+      const heading = document.createElement('h3'); heading.className = 'ss-fav-heading ss-cat-heading';
+      heading.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Followed Categories</span>';
+      const cards = followedGames.map(game => {
+        const link = document.createElement('a');
+        link.className = `ss-fav-card ss-cat-card${game.viewers ? '' : ' ss-fav-card--offline'}`;
+        link.href = `/directory/category/${encodeURIComponent(game.slug)}`;
+        link.title = collapsed ? game.name : '';
+        const art = document.createElement('span'); art.className = 'ss-cat-art';
+        if (game.art) { const img = document.createElement('img'); img.src = game.art; img.alt = ''; img.loading = 'lazy'; art.append(img); }
+        else art.textContent = game.name.slice(0, 1).toUpperCase();
+        const copy = document.createElement('span'); copy.className = 'ss-fav-copy';
+        const name = document.createElement('span'); name.className = 'ss-fav-name'; name.textContent = game.name;
+        const meta = document.createElement('span'); meta.className = 'ss-fav-meta'; meta.textContent = game.viewers ? `${compactCount(game.viewers)} watching` : 'No one live';
+        copy.append(name, meta);
+        link.append(art, copy);
+        return link;
+      });
+      section.replaceChildren(heading, ...cards);
+    }
+    if (before) parent.insertBefore(section, before); else parent.append(section);
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:followed-games') return;
+    const games = event.data.games;
+    // A refusal keeps what we had and asks again in a minute.
+    if (!Array.isArray(games)) { gamesAsked = Date.now() - 240000; return; }
+    followedGames = games.filter(game => game && typeof game.name === 'string' && typeof game.slug === 'string' && /^[\w-]{1,80}$/.test(game.slug)).slice(0, 50).map(game => ({
+      name: game.name.slice(0, 80), slug: game.slug, viewers: Number.isFinite(game.viewers) && game.viewers > 0 ? Math.floor(game.viewers) : 0,
+      art: typeof game.art === 'string' && /^https:\/\/static-cdn\.jtvnw\.net\//.test(game.art) ? game.art : ''
+    }));
+    renderCategories();
+  });
+  // ---- Live previews ------------------------------------------------------
+  // Hovering a live channel in the sidebar shows a muted player beside the
+  // list, one at a time, with its title and how long it has been live.
+  const previewCards = '.side-nav a.side-nav-card__link, .side-nav a.side-nav-card, .side-nav a.side-nav-card__collapsed, .side-nav a.ss-fav-card:not(.ss-cat-card)';
+  const streamInfo = new Map();
+  let previewCard = null;
+  let previewBox = null;
+  let previewTimer;
+  let previewClock;
+  async function loadStream(login) {
+    const known = streamInfo.get(login);
+    if (known && Date.now() - known.at < 60000) return known;
+    const response = await fetch('https://gql.twitch.tv/gql', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: { 'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko', 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ query: 'query StreamshadePreview($login: String!) { user(login: $login) { displayName stream { title createdAt viewersCount game { displayName } } } }', variables: { login } })
+    });
+    if (!response.ok) throw new Error(`Twitch returned ${response.status}`);
+    const user = (await response.json())?.data?.user;
+    const stream = user?.stream;
+    const info = { at: Date.now(), live: Boolean(stream), name: typeof user?.displayName === 'string' ? user.displayName.slice(0, 25) : login, title: typeof stream?.title === 'string' ? stream.title.slice(0, 200) : '', game: typeof stream?.game?.displayName === 'string' ? stream.game.displayName.slice(0, 80) : '', start: Date.parse(stream?.createdAt || '') || 0, viewers: Number.isFinite(stream?.viewersCount) ? stream.viewersCount : 0 };
+    streamInfo.set(login, info);
+    if (streamInfo.size > 200) streamInfo.delete(streamInfo.keys().next().value);
+    return info;
+  }
+  function liveFor(start) {
+    const minutes = Math.max(0, Math.floor((Date.now() - start) / 60000));
+    const hours = Math.floor(minutes / 60);
+    return hours ? `${hours}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`;
+  }
+  function hidePreview() {
+    clearTimeout(previewTimer); clearInterval(previewClock);
+    previewCard = null;
+    previewBox?.remove(); previewBox = null;
+    root?.classList.remove('ss-preview-showing');
+  }
+  function placePreview() {
+    if (!previewBox || !previewCard?.isConnected) { hidePreview(); return; }
+    const card = previewCard.getBoundingClientRect();
+    const nav = (sidebar || previewCard).getBoundingClientRect();
+    const height = previewBox.offsetHeight || 250;
+    previewBox.style.left = `${Math.round(nav.right + 8)}px`;
+    previewBox.style.top = `${Math.round(Math.min(Math.max(8, card.top + card.height / 2 - height / 2), innerHeight - height - 8))}px`;
+  }
+  function showPreview(card, login) {
+    hidePreview();
+    previewCard = card;
+    const box = document.createElement('div'); box.className = 'ss-preview'; box.setAttribute('aria-hidden', 'true');
+    const screen = document.createElement('div'); screen.className = 'ss-preview-screen';
+    const still = document.createElement('img'); still.alt = ''; still.src = `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-440x248.jpg?t=${Math.floor(Date.now() / 60000)}`;
+    const frame = document.createElement('iframe'); frame.tabIndex = -1; frame.title = '';
+    frame.setAttribute('allow', 'autoplay');
+    frame.src = `https://player.twitch.tv/?channel=${encodeURIComponent(login)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`;
+    const badge = document.createElement('span'); badge.className = 'ss-preview-badge'; badge.textContent = 'LIVE';
+    screen.append(still, frame, badge);
+    const copy = document.createElement('div'); copy.className = 'ss-preview-copy';
+    const title = document.createElement('div'); title.className = 'ss-preview-title'; title.textContent = '';
+    const meta = document.createElement('div'); meta.className = 'ss-preview-meta';
+    copy.append(title, meta);
+    box.append(screen, copy);
+    document.body.append(box);
+    previewBox = box;
+    root.classList.add('ss-preview-showing');
+    placePreview();
+    loadStream(login).then(info => {
+      if (previewBox !== box) return;
+      if (!info.live) { hidePreview(); return; }
+      title.textContent = info.title || info.name;
+      const draw = () => { meta.textContent = [info.name, info.game, info.start ? `Live for ${liveFor(info.start)}` : ''].filter(Boolean).join(' · '); };
+      draw(); previewClock = setInterval(draw, 30000);
+      placePreview();
+    }).catch(() => { if (previewBox === box) title.textContent = ''; });
+  }
+  function previewTarget(card) {
+    if (card.classList.contains('ss-fav-card')) return card.classList.contains('ss-fav-card--offline') ? null : card.dataset.login;
+    return channelDetails(card).live ? cardLogin(card) : null;
+  }
+  document.addEventListener('pointerover', event => {
+    if (!settings.enabled || !settings.sidebarPreviews || event.pointerType === 'touch') return;
+    const card = event.target.closest?.(previewCards);
+    if (!card || card === previewCard) return;
+    // Hovering the favourites star means "favourite this", not "preview it".
+    if (event.target.closest('.ss-fav-star')) return;
+    const login = previewTarget(card);
+    clearTimeout(previewTimer);
+    if (!login) { hidePreview(); return; }
+    if (previewBox) { showPreview(card, login); return; }
+    previewTimer = setTimeout(() => { if (card.matches(':hover')) showPreview(card, login); }, 450);
+  }, true);
+  document.addEventListener('pointerout', event => {
+    const card = event.target.closest?.(previewCards);
+    if (!card) return;
+    if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+    clearTimeout(previewTimer);
+    if (card === previewCard) hidePreview();
+  }, true);
+  document.addEventListener('pointerdown', () => hidePreview(), true);
+  addEventListener('scroll', () => placePreview(), true);
   function expandFollowed() {
     if (!settings.enabled || !settings.showAllFollowed || !sidebar || sidebarCollapsed()) return;
     const button = sidebar.querySelector('[data-streamshade-section="followed"] [data-a-target="side-nav-show-more-button"]');
@@ -302,7 +468,16 @@
     clearTimeout(hoverTimer);
     if (!hoverOpened) { setPeek(null); return; }
     const collapse = () => {
-      if (hoverOpened && sidebar && !sidebarCollapsed()) sidebar.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
+      const nav = sidebar;
+      if (hoverOpened && nav && !sidebarCollapsed()) {
+        // Twitch sizes the player from the nav's width at the moment it
+        // collapses. The peek nav floats at full width, so without this the
+        // player shrinks by the expanded width after every hover. The nav is
+        // already clipped out of sight, so narrowing it now shows nothing.
+        nav.style.setProperty('width', '5rem', 'important');
+        nav.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
+        setTimeout(() => nav.style.removeProperty('width'), 600);
+      }
       hoverOpened = false; setPeek(null);
     };
     if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) { collapse(); return; }
@@ -454,11 +629,11 @@
   // parts never flash and inserted parts never push things along a second
   // later.
   function layoutPass() {
-    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); reservePlayer(); moveChat();
+    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); askFollowedGames(); renderCategories(); reservePlayer(); moveChat();
   }
   function scan() {
     if (!document.documentElement) return;
-    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
+    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); hidePreview(); }
     layoutPass(); expandFollowed(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
     for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
@@ -506,6 +681,6 @@
   chrome.storage.local.get(['settings', 'favourites']).then(({ settings: value, favourites: stored }) => { settings = { ...defaults, ...value }; favourites = validFavourites(stored); if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true }); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.favourites) { favourites = validFavourites(changes.favourites.newValue); favouriteSignature = ''; if (!changes.settings) scan(); }
-    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; applySettings(); }
+    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; gamesSignature = ''; if (!settings.enabled || !settings.sidebarPreviews) hidePreview(); applySettings(); }
   });
 })();

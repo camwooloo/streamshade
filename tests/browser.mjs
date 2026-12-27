@@ -224,6 +224,7 @@ try {
       return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { game: { streams: { edges, pageInfo: { hasNextPage: false } } } } }) });
     }
     if (body.operationName === 'StreamshadeDrops' || body.operationName === 'DropsPage_ClaimDropRewards' || body.operationName === 'PageWarmup') return dropsRoute(route, body);
+    if (body.query?.includes('StreamshadePreview')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { user: { displayName: 'Alpha', stream: { title: 'Fixture title', createdAt: new Date(Date.now() - 3720000).toISOString(), viewersCount: 1200, game: { displayName: 'Chess' } } } } }) });
     // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
     if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
     await route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'fixture', value: 'fixture' } } }) });
@@ -387,6 +388,25 @@ try {
   await twitch.waitForFunction(() => !document.querySelector('.ss-fav-section'));
   assert.ok(await twitch.locator('[href="/alpha"].side-nav-card__link').isVisible());
   results.push('Hovering a channel swaps its live dot for a star; starring pins it in a Favourite Channels section at the top without opening the channel, and unstarring returns it.');
+  // Followed categories arrive from page-data.js; post its reply directly.
+  await twitch.evaluate(() => window.postMessage({ source: 'streamshade:followed-games', games: [{ name: 'Chess', slug: 'chess', viewers: 52000, art: 'https://static-cdn.jtvnw.net/ttv-boxart/chess.jpg' }, { name: 'Quiet Game', slug: 'quiet-game', viewers: 0, art: '' }, { name: 'Bad', slug: '../x', viewers: 1, art: '' }] }, location.origin));
+  await twitch.waitForFunction(() => document.querySelectorAll('.ss-cat-section .ss-cat-card').length === 2);
+  assert.equal(await twitch.evaluate(() => document.querySelector('.ss-cat-section').parentElement.lastElementChild.classList.contains('ss-cat-section')), true, 'categories default to the bottom');
+  assert.equal(await twitch.locator('.ss-cat-card').first().getAttribute('href'), '/directory/category/chess');
+  assert.equal(await twitch.locator('.ss-cat-card').first().locator('.ss-fav-meta').textContent(), '52K watching');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'top' } }); });
+  await twitch.waitForFunction(() => document.querySelector('.ss-cat-section')?.nextElementSibling?.id === 'followed');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'off' } }); });
+  await twitch.waitForFunction(() => !document.querySelector('.ss-cat-section'));
+  results.push('Followed categories list in the sidebar at the bottom, the top or not at all, linking to each category and skipping malformed entries.');
+  await twitch.mouse.move(600, 600);
+  await twitch.locator('[href="/alpha"].side-nav-card__link').hover();
+  await twitch.waitForFunction(() => document.querySelector('.ss-preview .ss-preview-meta')?.textContent === 'Alpha · Chess · Live for 1h 02m', null, { timeout: 5000 });
+  assert.equal(await twitch.locator('.ss-preview .ss-preview-title').textContent(), 'Fixture title');
+  assert.match(await twitch.locator('.ss-preview iframe').getAttribute('src'), /channel=alpha&.*muted=true/);
+  await twitch.mouse.move(600, 600);
+  await twitch.waitForFunction(() => !document.querySelector('.ss-preview'));
+  results.push('Hovering a live sidebar channel shows a muted preview with its title, category and time live, and it goes away when the pointer leaves.');
   await twitch.evaluate(() => {
     const line = document.querySelector('[data-id="msg-one"]');
     line.innerHTML = '<span data-a-target="chat-deleted-message-placeholder">Message deleted</span>';

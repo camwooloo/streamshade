@@ -18,7 +18,7 @@ function toggle(key, title, description) {
 document.querySelector('#setup-toggles').innerHTML = toggle('enabled', 'Enable Streamshade', 'Apply stream protection and your selected Twitch improvements.');
 const extras = document.createElement('section');
 extras.className = 'setup-step'; extras.dataset.panel = '2'; extras.hidden = true;
-extras.innerHTML = `<span class="eyebrow">LITTLE UPGRADES</span><h1 tabindex="-1">The little <em>extras.</em></h1><p class="setup-lead">Choose the helpers you want alongside your stream.</p><div class="settings-list">${toggle('autoClaim', 'Claim bonus points', 'Automatically collect available channel-point bonuses. Never spend points.')}${toggle('showIndicator', 'Show player status', 'A quiet heads-up when Streamshade steps in.')}${toggle('muteFallback', 'Mute when no backup is available', 'Keep playback moving. Turn off to wait for a clean stream.')}</div>`;
+extras.innerHTML = `<span class="eyebrow">LITTLE UPGRADES</span><h1 tabindex="-1">The little <em>extras.</em></h1><p class="setup-lead">Choose the helpers you want alongside your stream.</p><div class="settings-list">${toggle('autoClaimDrops', 'Claim Twitch Drops', 'Claim Drops as soon as you have earned them. Some games need a linked account first.')}${toggle('autoClaim', 'Claim bonus points', 'Automatically collect available channel-point bonuses. Never spend points.')}${toggle('showIndicator', 'Show player status', 'A quiet heads-up when Streamshade steps in.')}${toggle('muteFallback', 'Mute when no backup is available', 'Keep playback moving. Turn off to wait for a clean stream.')}</div>`;
 const review = document.querySelector('[data-panel="6"]');
 review.before(extras);
 // Reuse the settings-page controls so onboarding exposes the same feature set.

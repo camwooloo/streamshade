@@ -1,5 +1,5 @@
 export const DEFAULTS = Object.freeze({
-  enabled: true, mode: 'adaptive', autoClaim: false, showIndicator: true, muteFallback: true,
+  enabled: true, mode: 'adaptive', autoClaim: false, autoClaimDrops: true, showIndicator: true, muteFallback: true,
   alternatingChat: true, hideChatScrollbar: true, showUptime: false,
   hideStories: true, hideViewersAlsoWatch: true, hideSuggestedChannels: true, hideRecommendedCategories: true,
   chatOnLeft: false, deletedStyle: 'dimmed', pauseFeatured: true,

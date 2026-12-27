@@ -69,13 +69,44 @@
       return;
     }
     if (!settings.enabled || !settings.autoClaim) return;
-    const button = document.querySelector('[data-test-selector="community-points-summary"] [data-test-selector="claimable-bonus__icon"]')?.closest('button')
-      || document.querySelector('[data-test-selector="claimable-bonus__icon"]')?.closest('button');
+    const summary = document.querySelector('[data-test-selector="community-points-summary"]');
+    const icon = summary?.querySelector('[data-test-selector="claimable-bonus__icon"], .claimable-bonus__icon') || document.querySelector('[data-test-selector="claimable-bonus__icon"]');
+    const button = icon?.closest('button') || summary?.querySelector('button[aria-label="Claim Bonus" i], button[aria-label^="Claim Bonus" i]');
     if (!button || button.disabled || attemptedButtons.has(button) || !button.getClientRects().length) return;
     attemptedButtons.add(button);
     pendingClaim = { button, time: Date.now() };
     button.click();
   }
+  let toast;
+  let toastTimer;
+  function showToast(text) {
+    if (!document.body) return;
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'streamshade-toast';
+      const shadow = toast.attachShadow({ mode: 'closed' });
+      const style = document.createElement('style');
+      style.textContent = ':host{position:fixed;right:20px;bottom:20px;z-index:9999;pointer-events:none}span{display:block;max-width:340px;padding:10px 14px;border:1px solid #b9f6cf38;border-radius:8px;background:#111d20f2;color:#c5f6d7;font:500 13px/1.35 system-ui;box-shadow:0 3px 15px #0004}';
+      toast.label = document.createElement('span');
+      toast.label.setAttribute('role', 'status');
+      shadow.append(style, toast.label);
+    }
+    if (!toast.isConnected) document.body.appendChild(toast);
+    toast.label.textContent = text;
+    toast.style.display = '';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 7000);
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:rewards' || event.data.type !== 'claimed') return;
+    if (!settings.enabled) return;
+    metric('claims');
+    if (event.data.kind === 'drop') {
+      const name = typeof event.data.name === 'string' ? event.data.name.slice(0, 80) : 'a drop';
+      const game = typeof event.data.game === 'string' && event.data.game ? ` for ${event.data.game.slice(0, 60)}` : '';
+      showToast(`Streamshade · claimed ${name}${game}`);
+    }
+  });
   window.addEventListener('message', event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:engine') return;
     if (event.data.type === 'hello') { sendSettings(); return; }

@@ -11,6 +11,7 @@ export const DEFAULTS = Object.freeze({
   catchUpLive: true, preferredQuality: 'off', autoRecover: true, autoTheatre: false, channelVolume: false,
   scrollVolume: false, playerHotkeys: true, screenshotButton: true,
   volumeLevelling: false, liveRewind: true, sleepTimer: true, pipButton: true, autoPip: false, statsOverlay: false,
+  miniPlayerMove: true, miniPlayerCorner: 'bottom-right', miniPlayerSize: 'small',
   blockRaids: false, stopOfflineAutoplay: true, tabTitle: false, dropsAutoSwitch: false,
   // Chat filters and tidying
   highlightMentions: true, chatHighlightWords: '', chatHideWords: '', chatHideUsers: '', hideBotMessages: false,
@@ -27,13 +28,15 @@ export const CHOICES = Object.freeze({
   mode: MODES,
   deletedStyle: ['native', 'hidden', 'dimmed', 'strikethrough', 'keep'],
   preferredQuality: ['off', 'source', '1080', '720', '480', '360', '160'],
-  chatFontSize: ['default', '12', '13', '14', '15', '16', '18', '20']
+  chatFontSize: ['default', '12', '13', '14', '15', '16', '18', '20'],
+  miniPlayerCorner: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
+  miniPlayerSize: ['small', 'medium', 'large']
 });
 export const TEXT_LIMITS = Object.freeze({ chatHighlightWords: 600, chatHideWords: 600, chatHideUsers: 600, hiddenChannels: 1200, hiddenCategories: 600 });
 // The first-run setup covers the essentials; these extras live in the popup and settings page.
 export const ADVANCED_KEYS = Object.freeze([
   'catchUpLive', 'preferredQuality', 'autoRecover', 'autoTheatre', 'channelVolume', 'scrollVolume', 'playerHotkeys', 'screenshotButton',
-  'volumeLevelling', 'liveRewind', 'sleepTimer', 'pipButton', 'autoPip', 'statsOverlay', 'blockRaids', 'stopOfflineAutoplay', 'tabTitle', 'dropsAutoSwitch',
+  'volumeLevelling', 'liveRewind', 'sleepTimer', 'pipButton', 'autoPip', 'statsOverlay', 'miniPlayerMove', 'miniPlayerCorner', 'miniPlayerSize', 'blockRaids', 'stopOfflineAutoplay', 'tabTitle', 'dropsAutoSwitch',
   'highlightMentions', 'chatHighlightWords', 'chatHideWords', 'chatHideUsers', 'hideBotMessages', 'chatTimestamps', 'chatFontSize', 'hideChatBadges', 'hideChatHighlights',
   'readableNames', 'chatNotes', 'hideChatExtras', 'hideChatBits', 'hiddenChannels', 'hiddenCategories', 'vodResume', 'vodSpeedControl', 'hideVodLengths',
   'liveNotifications', 'liveBadge', 'syncSettings', 'experimentalHome'

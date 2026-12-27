@@ -355,13 +355,23 @@
   // if the observer only hears about them afterwards.
   const parsedLines = new WeakSet();
   if (!pageParsed) document.addEventListener('DOMContentLoaded', () => { pageParsed = true; document.querySelectorAll('.chat-line__message').forEach(line => parsedLines.add(line)); }, { once: true });
+  let controlsReady = false;
+  let controlsBusy = false;
   const chatObserver = new MutationObserver(records => {
+    let playerChanged = false;
     for (const record of records) for (const node of record.addedNodes) {
       if (node.nodeType !== 1) continue;
+      if (!playerChanged && !node.classList.contains('ss-player-button') && ((record.target.nodeType === 1 && record.target.closest?.('[data-a-target="video-player"], .video-player, [data-a-target="player-controls"]')) || node.getElementsByClassName('player-controls__right-control-group').length)) playerChanged = true;
       const lines = node.matches('.chat-line__message') ? [node] : node.querySelectorAll('.chat-line__message');
       // Lines parsed with the page itself are history, not new arrivals.
       const fresh = pageParsed;
       for (const line of lines) if (!seen.has(line)) { seen.add(line); chatLine(line, fresh && !parsedLines.has(line)); }
+    }
+    // Add the player buttons in the same frame Twitch draws its controls, so
+    // its own buttons do not slide left a second later.
+    if (playerChanged && controlsReady && !controlsBusy) {
+      controlsBusy = true;
+      try { controls(); } catch {} finally { controlsBusy = false; }
     }
   });
 
@@ -843,6 +853,7 @@
     engine = { state: String(event.data.state), time: Date.now() };
   });
   function start() {
+    controlsReady = true;
     applySettings();
     chatObserver.observe(document.documentElement, { childList: true, subtree: true });
     setInterval(tick, 1000);

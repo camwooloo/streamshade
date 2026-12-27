@@ -20,12 +20,21 @@
   let favouriteSignature = '';
   let expandClicks = 0;
   let expandTimer;
+  const classCacheKey = 'streamshade:classes';
+  // Put last visit's switches on the page before Twitch draws anything, so
+  // hidden parts never flash up while the extension's storage is read.
+  try {
+    const cached = JSON.parse(localStorage.getItem(classCacheKey) || '[]');
+    if (Array.isArray(cached)) document.documentElement?.classList.add(...cached.filter(name => /^ss-[\w-]+$/.test(name)));
+  } catch {}
 
   function applySettings() {
     root = document.documentElement;
     if (!root) return;
     for (const key of boolKeys) root.classList.toggle(`ss-${key}`, settings.enabled && settings[key]);
     for (const mode of ['hidden', 'dimmed', 'strikethrough', 'keep']) root.classList.toggle(`ss-deleted-${mode}`, settings.enabled && settings.deletedStyle === mode);
+    try { localStorage.setItem(classCacheKey, JSON.stringify([...root.classList].filter(name => /^ss-(?:deleted-)?[a-zA-Z]+$/.test(name) && (boolKeys.includes(name.slice(3)) || name.startsWith('ss-deleted-'))))); } catch {}
+    if (!settings.enabled) document.querySelectorAll('.ss-reserve-info').forEach(node => node.classList.remove('ss-reserve-info'));
     if (!settings.enabled || !settings.sidebarHover) closeHover(true);
     if (!settings.enabled || settings.deletedStyle === 'native') {
       document.querySelectorAll('.ss-deleted-copy, .ss-deleted-note').forEach(node => node.remove());
@@ -424,17 +433,51 @@
     for (const item of event.data.items.slice(0, 8)) if (/^ss-card-\d+$/.test(item.id) && Number.isFinite(item.time) && item.time > 0 && item.time <= Date.now()) uptime.set(item.id, item.time);
     drawUptime();
   });
+  function reservePlayer() {
+    // Twitch draws the stream title and About panels at the top of the page,
+    // then pushes them below the player a moment later by setting margin-top.
+    // Hold the player's space until it does. CSS stops applying the moment
+    // Twitch sets its own margin, so its value always wins.
+    if (!settings.enabled) return;
+    for (const info of document.querySelectorAll('.channel-root__info:not([style*="margin-top"])')) {
+      const main = info.parentElement;
+      const player = main?.querySelector(':scope > .channel-root__player');
+      if (!player || player.matches('.channel-root__player--offline') || info.closest('.channel-root--theatre, .channel-root--watch-theatre')) continue;
+      const height = Math.round(player.getBoundingClientRect().height);
+      if (height < 100) continue;
+      if (main.style.getPropertyValue('--ss-player-height') !== `${height}px`) main.style.setProperty('--ss-player-height', `${height}px`);
+      if (!info.classList.contains('ss-reserve-info')) info.classList.add('ss-reserve-info');
+    }
+  }
+  // The parts of a scan that change what is on screen. They also run the
+  // moment Twitch adds something, before the browser paints it, so hidden
+  // parts never flash and inserted parts never push things along a second
+  // later.
+  function layoutPass() {
+    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); reservePlayer(); moveChat();
+  }
   function scan() {
     if (!document.documentElement) return;
     if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
-    markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
+    layoutPass(); expandFollowed(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
     for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
   }
+  const chatLog = '.chat-scrollable-area__message-container, [role="log"]';
+  let layoutBusy = false;
+  let started = false;
   const observer = new MutationObserver(records => {
     // Cache newly arrived chat text before a future moderation mutation can
     // replace it. No chat messages are saved to extension storage.
+    let pageChanged = false;
     for (const record of records) {
+      // New page parts, but not chat traffic or Streamshade's own elements.
+      if (!pageChanged && record.type === 'childList' && record.addedNodes.length) {
+        const target = record.target.nodeType === 1 ? record.target : null;
+        if (target && !target.closest(chatLog) && !target.closest('.ss-fav-section, .ss-farmer-link, .ss-fav-star')) {
+          for (const node of record.addedNodes) if (node.nodeType === 1 && !(node.classList.contains('ss-fav-section') || node.classList.contains('ss-fav-star') || node.classList.contains('ss-farmer-link') || node.classList.contains('ss-uptime'))) { pageChanged = true; break; }
+        }
+      }
       const parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       const line = parent?.closest(chatSelector);
       if (line) processMessage(line);
@@ -445,8 +488,15 @@
         for (const child of node.querySelectorAll(chatSelector)) processMessage(child);
       }
     }
+    // Mutation callbacks run before the next paint, so marking here hides or
+    // places things in the same frame Twitch adds them.
+    if (pageChanged && started && settings.enabled && !layoutBusy) {
+      layoutBusy = true;
+      try { layoutPass(); } catch (error) { console.debug('[Streamshade] layout pass failed', error); } finally { layoutBusy = false; }
+    }
   });
   function start() {
+    started = true;
     applySettings();
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-deleted'] });
     setInterval(() => { scan(); drawUptime(); }, 1000);

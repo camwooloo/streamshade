@@ -5,6 +5,8 @@
   let tagging = false;
   const highlightTypes = new Set(['shoutout', 'hype_train', 'community_sub_gift', 'community_gift', 'promotion', 'community_challenge', 'raid', 'target_raid', 'poll', 'prediction', 'pinned_chat', 'creator_goal', 'community_boost', 'rocket_boost_opportunity', 'shared_chat', 'pinata', 'simmer', 'simmer_rain', 'fireworks']);
   let fetching = false;
+  let homeEnabled = false;
+  let homeBusy = false;
   const cache = new Map();
   const pageFetch = window.fetch.bind(window);
   const headers = { 'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko' };
@@ -73,9 +75,11 @@
       const value = event.data.settings || {};
       enabled = value.enabled === true && value.showUptime === true;
       tagging = value.enabled === true && (value.hideShoutouts === true || value.hideHypeTrains === true);
+      homeEnabled = value.enabled === true && value.experimentalHome === true;
       if (tagging) tagPage();
       return;
     }
+    if (event.data.type === 'home') { if (homeEnabled) loadHome(event.data); return; }
     if (!enabled || event.data.type !== 'uptime' || !Array.isArray(event.data.items) || fetching) return;
     fetching = true;
     try {
@@ -105,4 +109,121 @@
       if (enabled) window.postMessage({ source: 'streamshade:cards', items: items.map(item => ({ id: item.id, time: cache.get(item.login)?.time || null })) }, location.origin);
     } finally { fetching = false; }
   });
+  // Experimental home page: one batched read of the signed-in viewer's own
+  // followed live channels, favourites and active drop campaigns, using the
+  // session headers Twitch's own page already sent. Nothing is stored.
+  const image = value => typeof value === 'string' && /^https:\/\/static-cdn\.jtvnw\.net\//.test(value) ? value : '';
+  const text = (value, max = 140) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  const loginOk = value => typeof value === 'string' && /^[a-zA-Z0-9_]{1,25}$/.test(value);
+  const STREAM = 'title createdAt viewersCount previewImageURL(width: 640, height: 360) game { displayName name }';
+  const USER = `login displayName profileImageURL(width: 70) stream { ${STREAM} }`;
+  function channel(user, extra = {}) {
+    if (!user || !loginOk(user.login)) return null;
+    const stream = user.stream;
+    const started = Date.parse(stream?.createdAt || '');
+    return {
+      login: user.login.toLowerCase(), name: text(user.displayName, 25) || user.login, avatar: image(user.profileImageURL),
+      live: Boolean(stream), title: text(stream?.title), game: text(stream?.game?.displayName, 80), gameKey: text(stream?.game?.name, 80).toLowerCase(),
+      viewers: Number.isFinite(stream?.viewersCount) ? stream.viewersCount : null, started: Number.isFinite(started) && started <= Date.now() ? started : null,
+      preview: image(stream?.previewImageURL), ...extra
+    };
+  }
+  async function gql(ops) {
+    const response = await pageFetch('https://gql.twitch.tv/gql', { method: 'POST', headers, signal: AbortSignal.timeout(8000), body: JSON.stringify(ops) });
+    if (!response.ok) throw new Error(`gql ${response.status}`);
+    const data = await response.json();
+    return Array.isArray(data) ? data : [data];
+  }
+  function roundTheClock(stream) {
+    const tags = Array.isArray(stream.freeformTags) ? stream.freeformTags.map(tag => tag?.name || '').join(' ') : '';
+    const started = Date.parse(stream.createdAt || '');
+    return /\b24\s*\/\s*7\b|\b24-7\b|\b247\b|24 ?hours?|nonstop|non-stop/i.test(`${stream.title || ''} ${tags}`) || (Number.isFinite(started) && Date.now() - started > 20 * 3600000);
+  }
+  async function dropStreams(game) {
+    const fields = 'edges { node { title createdAt viewersCount previewImageURL(width: 440, height: 248) broadcaster { login displayName profileImageURL(width: 70) } freeformTags { name } } }';
+    const query = options => ({ operationName: 'StreamshadeHomeDropStreams', query: `query StreamshadeHomeDropStreams($name: String!) { game(name: $name) { streams(first: 30${options}) { ${fields} } } }`, variables: { name: game } });
+    let [result] = await gql([query(', options: { systemFilters: [DROPS_ENABLED] }')]);
+    // Older schemas lack the drops filter; fall back to the game's top streams.
+    if (!result?.data?.game?.streams) [result] = await gql([query('')]);
+    return (result?.data?.game?.streams?.edges || []).map(edge => edge?.node).filter(node => node?.broadcaster && loginOk(node.broadcaster.login));
+  }
+  // Upcoming segments from the stream schedules of channels the viewer follows.
+  async function schedule() {
+    const shapes = [
+      'segments(first: 1, startingAt: $now) { startAt endAt title categories { displayName } }',
+      'nextSegment { startAt endAt title categories { displayName } }'
+    ];
+    for (const shape of shapes) {
+      const [result] = await gql([{ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule($now: Time) { currentUser { follows(first: 100) { edges { node { login displayName profileImageURL(width: 70) channel { schedule { ${shape} } } } } } } }`, variables: { now: new Date().toISOString() } }]);
+      const edges = result?.data?.currentUser?.follows?.edges;
+      if (!Array.isArray(edges)) continue;
+      const soon = Date.now() + 36 * 3600000;
+      return edges.map(edge => edge?.node).filter(node => node && loginOk(node.login)).flatMap(node => {
+        const plan = node.channel?.schedule;
+        const segment = Array.isArray(plan?.segments) ? plan.segments[0] : plan?.nextSegment;
+        const start = Date.parse(segment?.startAt || '');
+        if (!Number.isFinite(start) || start < Date.now() - 600000 || start > soon) return [];
+        return [{ login: node.login.toLowerCase(), name: text(node.displayName, 25) || node.login, avatar: image(node.profileImageURL), start, title: text(segment.title), game: text(segment.categories?.[0]?.displayName, 80) }];
+      }).sort((a, b) => a.start - b.start).slice(0, 12);
+    }
+    return null;
+  }
+  async function loadHome(request) {
+    if (homeBusy) return;
+    homeBusy = true;
+    const favourites = (Array.isArray(request.favourites) ? request.favourites : []).filter(loginOk).slice(0, 100);
+    const sections = request.sections && typeof request.sections === 'object' ? request.sections : {};
+    const out = { signedIn: false, followed: [], favourites: [], drops: [], categories: [], schedule: null, error: false };
+    try {
+      const ops = [
+        { operationName: 'StreamshadeHomeFollowed', query: `query StreamshadeHomeFollowed { currentUser { login followedLiveUsers(first: 100) { edges { node { ${USER} } } } } }` },
+        { operationName: 'StreamshadeHomeDrops', query: 'query StreamshadeHomeDrops { currentUser { dropCampaigns { id name status endAt game { displayName name } } } }' },
+        { operationName: 'StreamshadeHomeInventory', query: 'query StreamshadeHomeInventory { currentUser { inventory { dropCampaignsInProgress { id timeBasedDrops { requiredMinutesWatched self { currentMinutesWatched } } } } } }' }
+      ];
+      if (favourites.length) ops.push({ operationName: 'StreamshadeHomeFavourites', query: `query StreamshadeHomeFavourites($logins: [String!]) { users(logins: $logins) { ${USER} lastBroadcast { startedAt } } }`, variables: { logins: favourites } });
+      if (sections.categories) ops.push({ operationName: 'StreamshadeHomeCategories', query: 'query StreamshadeHomeCategories { games(first: 12, options: { sort: VIEWER_COUNT }) { edges { node { name slug displayName viewersCount boxArtURL(width: 144, height: 192) } } } }' });
+      const results = await gql(ops);
+      const result = name => results[ops.findIndex(op => op.operationName === name)];
+      const [followed, drops, inventory] = results;
+      const favs = result('StreamshadeHomeFavourites');
+      out.categories = (result('StreamshadeHomeCategories')?.data?.games?.edges || []).map(edge => edge?.node).filter(node => node?.name)
+        .map(node => ({ name: text(node.displayName, 80) || text(node.name, 80), slug: text(node.slug, 80), viewers: Number.isFinite(node.viewersCount) ? node.viewersCount : null, art: image(node.boxArtURL) }))
+        .sort((a, b) => (b.viewers || 0) - (a.viewers || 0)).slice(0, 12);
+      if (sections.schedule) out.schedule = await schedule().catch(() => null);
+      out.signedIn = Boolean(followed?.data?.currentUser);
+      out.followed = (followed?.data?.currentUser?.followedLiveUsers?.edges || []).map(edge => channel(edge?.node)).filter(item => item?.live);
+      out.favourites = (favs?.data?.users || []).map(user => channel(user, { lastLive: Date.parse(user?.lastBroadcast?.startedAt || '') || null })).filter(Boolean);
+      const progress = new Map();
+      for (const campaign of inventory?.data?.currentUser?.inventory?.dropCampaignsInProgress || []) {
+        const drops = (campaign?.timeBasedDrops || []).filter(drop => Number.isFinite(drop?.requiredMinutesWatched) && drop.requiredMinutesWatched > 0);
+        if (!campaign?.id || !drops.length) continue;
+        const required = drops.reduce((sum, drop) => sum + drop.requiredMinutesWatched, 0);
+        const watched = drops.reduce((sum, drop) => sum + Math.min(drop.requiredMinutesWatched, Math.max(0, drop.self?.currentMinutesWatched || 0)), 0);
+        progress.set(campaign.id, { watched, required });
+      }
+      const followedGames = new Set(out.followed.map(item => item.gameKey).filter(Boolean));
+      const seen = new Set();
+      const campaigns = (drops?.data?.currentUser?.dropCampaigns || [])
+        .filter(campaign => campaign?.status === 'ACTIVE' && campaign.game?.name && Date.parse(campaign.endAt || '') > Date.now())
+        .map(campaign => ({ id: text(campaign.id, 64), name: text(campaign.name, 90), game: text(campaign.game.displayName, 80) || text(campaign.game.name, 80), gameKey: text(campaign.game.name, 80), endAt: Date.parse(campaign.endAt), progress: progress.get(campaign.id) || null }))
+        // Campaigns already under way first, then games people you follow are playing, then whatever ends soonest.
+        .sort((a, b) => (Boolean(b.progress) - Boolean(a.progress)) || (followedGames.has(b.gameKey.toLowerCase()) - followedGames.has(a.gameKey.toLowerCase())) || (a.endAt - b.endAt))
+        .filter(campaign => !seen.has(campaign.gameKey) && seen.add(campaign.gameKey))
+        .slice(0, 3);
+      const followedLogins = new Set(out.followed.map(item => item.login));
+      if (!sections.drops) campaigns.length = 0;
+      out.drops = await Promise.all(campaigns.map(async campaign => {
+        let streams = [];
+        try { streams = await dropStreams(campaign.gameKey); } catch {}
+        const channels = streams.map(node => ({ ...channel({ ...node.broadcaster, stream: { ...node, game: { displayName: campaign.game, name: campaign.gameKey } } }), allDay: roundTheClock(node), followed: followedLogins.has(node.broadcaster.login.toLowerCase()) }))
+          .filter(Boolean)
+          // 24/7 channels first so drop progress never stalls, then channels you follow, then the biggest.
+          .sort((a, b) => (b.allDay - a.allDay) || (b.followed - a.followed) || ((b.viewers || 0) - (a.viewers || 0)))
+          .slice(0, 3);
+        return { ...campaign, channels };
+      }));
+    } catch { out.error = true; }
+    finally { homeBusy = false; }
+    if (homeEnabled) window.postMessage({ source: 'streamshade:home', data: out }, location.origin);
+  }
 })();

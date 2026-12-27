@@ -53,10 +53,12 @@
       "js": [
         "config.js",
         "content.js",
-        "features.js"
+        "features.js",
+        "home.js"
       ],
       "css": [
-        "features.css"
+        "features.css",
+        "home.css"
       ],
       "run_at": "document_start",
       "all_frames": true

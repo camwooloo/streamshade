@@ -15,6 +15,9 @@ export function personalization(toggle, icon) {
     toggle('hideViewersAlsoWatch', 'Hide “Viewers Also Watch”', 'Clear the extra recommendations from the sidebar.', 'screen') +
     toggle('hideSuggestedChannels', 'Hide suggested live channels', 'Keep the sidebar focused on channels you follow.', 'screen') +
     toggle('hideRecommendedCategories', 'Hide recommended categories', 'Remove category suggestions from the sidebar.', 'screen')
+  ) + group('home', 'EXPERIMENTAL / NEW HOME PAGE', 'Only your channels.',
+    toggle('experimentalHome', 'Watch wall home page', 'Replace the Twitch front page with your favourites, followed channels in sidebar order, and drops. No recommendations.', 'screen') +
+    `<a class="setting-row" href="home.html"><span class="setting-icon">${icon('info')}</span><span class="setting-copy"><strong>How the new home page works</strong><span>A short guide, with a preview of the layout.</span></span><span class="setting-icon">${icon('chevron')}</span></a>`
   ) + group('browsing', 'BROWSING / A QUIETER TWITCH', 'Keep the good bits.',
     toggle('showUptime', 'Show uptime on stream preview cards', 'See how long a stream has been live. Uses Twitch start-time data when available.', 'wave') +
     toggle('pauseFeatured', 'Pause front-page featured streams', 'Stop carousel autoplay on the home page. You can still press play.', 'sound') +

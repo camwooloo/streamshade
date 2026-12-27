@@ -43,6 +43,7 @@ When no clean backup is available, the default fallback mutes the ad. You can tu
 | **Channel sidebar** | Hover to expand; hide Stories, Viewers Also Watch, suggested live channels, and recommended categories individually. |
 | **Less promotion** | Hide Bits buying, the Prime crown, and Turbo promotions, including **Try 1-Month Ad-Free**. |
 | **Browsing** | Stream-preview uptime and an option to pause featured front-page autoplay. |
+| **New home page (experimental, off by default)** | Replace the Twitch front page with your own channels: live favourites on a wall, followed channels in sidebar order, a schedule with a Just started filter, drops with your progress and 24/7 channels first, and top categories. Choose Wall, Shelves or Compact, the tile count and each section; Twitch recommendations come back only if you switch them on. Watch together opens up to four channels side by side with one chat. Has its own guide page. |
 | **First-run setup** | Seven steps covering every playback, extras, chat, sidebar, and browsing preference, with a review before saving. |
 
 Bonus claiming only clicks the available bonus button; it never spends points or redeems rewards. Deleted-message styles can retain text received while enabled in the current tab, but cannot recover messages deleted before they arrived. 7TV emote rendering is not included.

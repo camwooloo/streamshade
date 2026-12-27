@@ -49,7 +49,7 @@ if (!isPopup) {
   document.querySelector('#about .section-heading').insertAdjacentHTML('afterend', '<p><a class="text-button" href="welcome.html">Run setup again →</a></p>');
   document.querySelector('#extras').insertAdjacentHTML('afterend', personalization(toggle, icon));
   const aboutLink = document.querySelector('.sidebar nav a[href="#about"]');
-  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>`);
+  aboutLink.insertAdjacentHTML('beforebegin', `<a class="nav-link" href="#chat">${icon('wave')} Chat appearance</a><a class="nav-link" href="#sidebar">${icon('screen')} Channel sidebar</a><a class="nav-link" href="#home">${icon('spark')} New home page</a><a class="nav-link" href="#browsing">${icon('sliders')} Browse & declutter</a>`);
   const sidebar = document.querySelector('.sidebar');
   const content = document.createElement('div');
   content.className = 'sidebar-content';
@@ -102,7 +102,14 @@ async function save(patch) {
   } catch { settings = previous; render(); toast('Could not save. Please try again.'); }
   finally { busy = false; }
 }
-document.querySelectorAll('input[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.checked })));
+document.querySelectorAll('input[data-setting]').forEach(input => input.addEventListener('change', async () => {
+  await save({ [input.dataset.setting]: input.checked });
+  // The experimental home page has its own onboarding; show it the first time it is switched on.
+  if (extension && input.dataset.setting === 'experimentalHome' && input.checked) {
+    const { homeIntroSeen } = await chrome.storage.local.get('homeIntroSeen');
+    if (!homeIntroSeen) { await chrome.storage.local.set({ homeIntroSeen: Date.now() }); chrome.tabs.create({ url: chrome.runtime.getURL('ui/home.html') }); }
+  }
+}));
 document.querySelectorAll('select[data-setting]').forEach(input => input.addEventListener('change', () => save({ [input.dataset.setting]: input.value })));
 document.querySelectorAll('input[name="mode"]').forEach(input => input.addEventListener('change', () => save({ mode: input.value })));
 for (const id of ['open-settings', 'all-settings', 'customize-link']) document.getElementById(id)?.addEventListener('click', event => {

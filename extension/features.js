@@ -293,7 +293,16 @@
     clearTimeout(hoverTimer);
     if (!hoverOpened) { setPeek(null); return; }
     const collapse = () => {
-      if (hoverOpened && sidebar && !sidebarCollapsed()) sidebar.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
+      const nav = sidebar;
+      if (hoverOpened && nav && !sidebarCollapsed()) {
+        // Twitch sizes the player from the nav's width at the moment it
+        // collapses. The peek nav floats at full width, so without this the
+        // player shrinks by the expanded width after every hover. The nav is
+        // already clipped out of sight, so narrowing it now shows nothing.
+        nav.style.setProperty('width', '5rem', 'important');
+        nav.querySelector('[data-a-target="side-nav-collapse-button"], [data-a-target="side-nav-arrow"]')?.click();
+        setTimeout(() => nav.style.removeProperty('width'), 600);
+      }
       hoverOpened = false; setPeek(null);
     };
     if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) { collapse(); return; }

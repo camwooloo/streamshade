@@ -147,33 +147,83 @@
     if (!result?.data?.game?.streams) [result] = await gql([query('')]);
     return (result?.data?.game?.streams?.edges || []).map(edge => edge?.node).filter(node => node?.broadcaster && loginOk(node.broadcaster.login));
   }
-  // Upcoming segments from the stream schedules of channels the viewer follows.
-  async function schedule() {
-    const shapes = [
-      'segments(first: 1, startingAt: $now) { startAt endAt title categories { displayName } }',
-      'nextSegment { startAt endAt title categories { displayName } }'
-    ];
-    for (const shape of shapes) {
-      const [result] = await gql([{ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule($now: Time) { currentUser { follows(first: 100) { edges { node { login displayName profileImageURL(width: 70) channel { schedule { ${shape} } } } } } } }`, variables: { now: new Date().toISOString() } }]);
-      const edges = result?.data?.currentUser?.follows?.edges;
-      if (!Array.isArray(edges)) continue;
-      const soon = Date.now() + 36 * 3600000;
-      return edges.map(edge => edge?.node).filter(node => node && loginOk(node.login)).flatMap(node => {
-        const plan = node.channel?.schedule;
-        const segment = Array.isArray(plan?.segments) ? plan.segments[0] : plan?.nextSegment;
-        const start = Date.parse(segment?.startAt || '');
-        if (!Number.isFinite(start) || start < Date.now() - 600000 || start > soon) return [];
-        return [{ login: node.login.toLowerCase(), name: text(node.displayName, 25) || node.login, avatar: image(node.profileImageURL), start, title: text(segment.title), game: text(segment.categories?.[0]?.displayName, 80) }];
-      }).sort((a, b) => a.start - b.start).slice(0, 12);
+  // Twitch's schema is undocumented, so each optional read tries a few query
+  // shapes in turn and keeps Twitch's error text for the section's empty state.
+  const reason = result => text(result?.errors?.[0]?.message || '', 160);
+  async function firstWorking(queries, pick) {
+    const errors = [];
+    for (const op of queries) {
+      try {
+        const [result] = await gql([op]);
+        const value = pick(result?.data);
+        if (value) return { value, error: '' };
+        errors.push(reason(result) || 'empty answer');
+      } catch (error) { errors.push(text(String(error?.message || error), 160)); }
     }
-    return null;
+    return { value: null, error: errors[errors.length - 1] || '' };
   }
+  // Upcoming segments from the stream schedules of channels the viewer follows.
+  async function schedule(logins) {
+    const user = shape => `login displayName profileImageURL(width: 70) channel { schedule { ${shape} } }`;
+    const next = 'nextSegment { startAt endAt title categories { displayName } }';
+    const segments = 'segments(first: 1, startingAt: $now) { startAt endAt title categories { displayName } }';
+    const viaFollows = (shape, vars) => ({ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule${vars} { currentUser { follows(first: 100) { edges { node { ${user(shape)} } } } } }`, variables: vars ? { now: new Date().toISOString() } : {} });
+    const viaLogins = (shape, vars) => ({ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule($logins: [String!]${vars ? ', $now: Time' : ''}) { users(logins: $logins) { ${user(shape)} } }`, variables: vars ? { logins, now: new Date().toISOString() } : { logins } });
+    const queries = [viaFollows(next, ''), viaFollows(segments, '($now: Time)')];
+    if (logins.length) queries.push(viaLogins(next, false), viaLogins(segments, true));
+    const found = await firstWorking(queries, data => {
+      const nodes = data?.currentUser?.follows?.edges?.map(edge => edge?.node) || data?.users;
+      return Array.isArray(nodes) && nodes.some(node => node?.channel?.schedule !== undefined) ? nodes : null;
+    });
+    if (!found.value) return { schedule: null, error: found.error };
+    const soon = Date.now() + 36 * 3600000;
+    const items = found.value.filter(node => node && loginOk(node.login)).flatMap(node => {
+      const plan = node.channel?.schedule;
+      const segment = Array.isArray(plan?.segments) ? plan.segments[0] : plan?.nextSegment;
+      const start = Date.parse(segment?.startAt || '');
+      if (!Number.isFinite(start) || start < Date.now() - 600000 || start > soon) return [];
+      return [{ login: node.login.toLowerCase(), name: text(node.displayName, 25) || node.login, avatar: image(node.profileImageURL), start, title: text(segment.title), game: text(segment.categories?.[0]?.displayName, 80) }];
+    }).sort((a, b) => a.start - b.start).slice(0, 12);
+    return { schedule: items, error: '' };
+  }
+  // Categories the viewer follows. Shared by the home page and the sidebar:
+  // ask with { source: 'streamshade:content', type: 'followed-games' }.
+  let followedGames = { at: 0, games: null, error: '' };
+  let followedBusy = null;
+  async function loadFollowedGames() {
+    if (Date.now() - followedGames.at < 300000) return followedGames;
+    if (followedBusy) return followedBusy;
+    const fields = 'name slug displayName viewersCount boxArtURL(width: 144, height: 192)';
+    const op = body => ({ operationName: 'StreamshadeFollowedGames', query: `query StreamshadeFollowedGames { currentUser { ${body} } }` });
+    followedBusy = firstWorking([
+      op(`followedGames(first: 100, type: ALL) { nodes { ${fields} } }`),
+      op(`followedGames(first: 100, type: ALL) { edges { node { ${fields} } } }`),
+      op(`followedGames(first: 100) { nodes { ${fields} } }`)
+    ], data => {
+      const list = data?.currentUser?.followedGames;
+      const nodes = list?.nodes || list?.edges?.map(edge => edge?.node);
+      return Array.isArray(nodes) ? nodes : null;
+    }).then(found => {
+      const games = found.value ? found.value.filter(node => node?.name).map(node => ({ name: text(node.displayName, 80) || text(node.name, 80), slug: text(node.slug, 80), viewers: Number.isFinite(node.viewersCount) ? node.viewersCount : 0, art: image(node.boxArtURL) }))
+        .sort((a, b) => b.viewers - a.viewers || a.name.localeCompare(b.name)) : null;
+      // A failed read is retried after a minute rather than five.
+      followedGames = { at: games ? Date.now() : Date.now() - 240000, games, error: found.error };
+      return followedGames;
+    }).finally(() => { followedBusy = null; });
+    return followedBusy;
+  }
+  window.addEventListener('message', async event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:content' || event.data.type !== 'followed-games') return;
+    const result = await loadFollowedGames();
+    window.postMessage({ source: 'streamshade:followed-games', games: result.games }, location.origin);
+  });
   async function loadHome(request) {
     if (homeBusy) return;
     homeBusy = true;
     const favourites = (Array.isArray(request.favourites) ? request.favourites : []).filter(loginOk).slice(0, 100);
     const sections = request.sections && typeof request.sections === 'object' ? request.sections : {};
-    const out = { signedIn: false, followed: [], favourites: [], drops: [], categories: [], schedule: null, error: false };
+    const logins = (Array.isArray(request.followed) ? request.followed : []).filter(loginOk).slice(0, 100);
+    const out = { signedIn: false, followed: [], favourites: [], drops: [], categories: [], schedule: null, followedGames: null, errors: {}, error: false };
     try {
       const ops = [
         { operationName: 'StreamshadeHomeFollowed', query: `query StreamshadeHomeFollowed { currentUser { login followedLiveUsers(first: 100) { edges { node { ${USER} } } } } }` },
@@ -189,7 +239,9 @@
       out.categories = (result('StreamshadeHomeCategories')?.data?.games?.edges || []).map(edge => edge?.node).filter(node => node?.name)
         .map(node => ({ name: text(node.displayName, 80) || text(node.name, 80), slug: text(node.slug, 80), viewers: Number.isFinite(node.viewersCount) ? node.viewersCount : null, art: image(node.boxArtURL) }))
         .sort((a, b) => (b.viewers || 0) - (a.viewers || 0)).slice(0, 12);
-      if (sections.schedule) out.schedule = await schedule().catch(() => null);
+      if (sections.categories && !out.categories.length) out.errors.categories = reason(result('StreamshadeHomeCategories')) || 'empty answer';
+      if (sections.schedule) { const found = await schedule([...new Set([...logins, ...favourites])].slice(0, 100)); out.schedule = found.schedule; out.errors.schedule = found.error; }
+      if (sections.followedGames) { const found = await loadFollowedGames(); out.followedGames = found.games; out.errors.followedGames = found.error; }
       out.signedIn = Boolean(followed?.data?.currentUser);
       out.followed = (followed?.data?.currentUser?.followedLiveUsers?.edges || []).map(edge => channel(edge?.node)).filter(item => item?.live);
       out.favourites = (favs?.data?.users || []).map(user => channel(user, { lastLive: Date.parse(user?.lastBroadcast?.startedAt || '') || null })).filter(Boolean);
@@ -211,6 +263,7 @@
         .filter(campaign => !seen.has(campaign.gameKey) && seen.add(campaign.gameKey))
         .slice(0, 3);
       const followedLogins = new Set(out.followed.map(item => item.login));
+      if (sections.drops && !drops?.data?.currentUser?.dropCampaigns) out.errors.drops = reason(drops) || 'empty answer';
       if (!sections.drops) campaigns.length = 0;
       out.drops = await Promise.all(campaigns.map(async campaign => {
         let streams = [];

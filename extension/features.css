@@ -143,3 +143,16 @@ html.ss-steadySidebar .side-nav--collapsed a.side-nav-card,html.ss-steadySidebar
 html.ss-hideSidebarScrollbar .side-nav .scrollable-area,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper{scrollbar-width:none!important}
 html.ss-hideSidebarScrollbar .side-nav .scrollable-area::-webkit-scrollbar,html.ss-hideSidebarScrollbar .side-nav .simplebar-content-wrapper::-webkit-scrollbar{display:none!important}
 html.ss-hideSidebarScrollbar .side-nav .simplebar-track,html.ss-hideSidebarScrollbar .side-nav .os-scrollbar{visibility:hidden!important}
+
+/* Live previews beside the sidebar */
+.ss-preview{position:fixed;z-index:6000;width:320px;border-radius:8px;overflow:hidden;background:var(--color-background-alt,#18181b);box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);pointer-events:none;animation:ss-preview-in .14s ease-out}
+@keyframes ss-preview-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ss-preview{animation:none}}
+.ss-preview-screen{position:relative;aspect-ratio:16/9;background:#000}
+.ss-preview-screen img,.ss-preview-screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+.ss-preview-badge{position:absolute;left:8px;top:8px;padding:1px 5px;border-radius:4px;background:var(--color-fill-live,#eb0400);color:#fff;font:700 11px/1.4 system-ui}
+.ss-preview-copy{padding:8px 10px 10px}
+.ss-preview-title{font-size:13px;font-weight:600;line-height:1.35;color:var(--color-text-base,#efeff1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ss-preview-title:empty{display:none}
+.ss-preview-meta{margin-top:3px;font-size:12px;line-height:1.35;color:var(--color-text-alt-2,#adadb8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ss-preview-showing .tw-dialog-layer:has(.online-side-nav-channel-tooltip__body),html.ss-preview-showing .tw-dialog-layer:has([class*="side-nav-channel-tooltip"]){display:none!important}

@@ -332,6 +332,104 @@
     }));
     renderCategories();
   });
+  // ---- Live previews ------------------------------------------------------
+  // Hovering a live channel in the sidebar shows a muted player beside the
+  // list, one at a time, with its title and how long it has been live.
+  const previewCards = '.side-nav a.side-nav-card__link, .side-nav a.side-nav-card, .side-nav a.side-nav-card__collapsed, .side-nav a.ss-fav-card:not(.ss-cat-card)';
+  const streamInfo = new Map();
+  let previewCard = null;
+  let previewBox = null;
+  let previewTimer;
+  let previewClock;
+  async function loadStream(login) {
+    const known = streamInfo.get(login);
+    if (known && Date.now() - known.at < 60000) return known;
+    const response = await fetch('https://gql.twitch.tv/gql', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: { 'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko', 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ query: 'query StreamshadePreview($login: String!) { user(login: $login) { displayName stream { title createdAt viewersCount game { displayName } } } }', variables: { login } })
+    });
+    if (!response.ok) throw new Error(`Twitch returned ${response.status}`);
+    const user = (await response.json())?.data?.user;
+    const stream = user?.stream;
+    const info = { at: Date.now(), live: Boolean(stream), name: typeof user?.displayName === 'string' ? user.displayName.slice(0, 25) : login, title: typeof stream?.title === 'string' ? stream.title.slice(0, 200) : '', game: typeof stream?.game?.displayName === 'string' ? stream.game.displayName.slice(0, 80) : '', start: Date.parse(stream?.createdAt || '') || 0, viewers: Number.isFinite(stream?.viewersCount) ? stream.viewersCount : 0 };
+    streamInfo.set(login, info);
+    if (streamInfo.size > 200) streamInfo.delete(streamInfo.keys().next().value);
+    return info;
+  }
+  function liveFor(start) {
+    const minutes = Math.max(0, Math.floor((Date.now() - start) / 60000));
+    const hours = Math.floor(minutes / 60);
+    return hours ? `${hours}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`;
+  }
+  function hidePreview() {
+    clearTimeout(previewTimer); clearInterval(previewClock);
+    previewCard = null;
+    previewBox?.remove(); previewBox = null;
+    root?.classList.remove('ss-preview-showing');
+  }
+  function placePreview() {
+    if (!previewBox || !previewCard?.isConnected) { hidePreview(); return; }
+    const card = previewCard.getBoundingClientRect();
+    const nav = (sidebar || previewCard).getBoundingClientRect();
+    const height = previewBox.offsetHeight || 250;
+    previewBox.style.left = `${Math.round(nav.right + 8)}px`;
+    previewBox.style.top = `${Math.round(Math.min(Math.max(8, card.top + card.height / 2 - height / 2), innerHeight - height - 8))}px`;
+  }
+  function showPreview(card, login) {
+    hidePreview();
+    previewCard = card;
+    const box = document.createElement('div'); box.className = 'ss-preview'; box.setAttribute('aria-hidden', 'true');
+    const screen = document.createElement('div'); screen.className = 'ss-preview-screen';
+    const still = document.createElement('img'); still.alt = ''; still.src = `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-440x248.jpg?t=${Math.floor(Date.now() / 60000)}`;
+    const frame = document.createElement('iframe'); frame.tabIndex = -1; frame.title = '';
+    frame.setAttribute('allow', 'autoplay');
+    frame.src = `https://player.twitch.tv/?channel=${encodeURIComponent(login)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`;
+    const badge = document.createElement('span'); badge.className = 'ss-preview-badge'; badge.textContent = 'LIVE';
+    screen.append(still, frame, badge);
+    const copy = document.createElement('div'); copy.className = 'ss-preview-copy';
+    const title = document.createElement('div'); title.className = 'ss-preview-title'; title.textContent = '';
+    const meta = document.createElement('div'); meta.className = 'ss-preview-meta';
+    copy.append(title, meta);
+    box.append(screen, copy);
+    document.body.append(box);
+    previewBox = box;
+    root.classList.add('ss-preview-showing');
+    placePreview();
+    loadStream(login).then(info => {
+      if (previewBox !== box) return;
+      if (!info.live) { hidePreview(); return; }
+      title.textContent = info.title || info.name;
+      const draw = () => { meta.textContent = [info.name, info.game, info.start ? `Live for ${liveFor(info.start)}` : ''].filter(Boolean).join(' · '); };
+      draw(); previewClock = setInterval(draw, 30000);
+      placePreview();
+    }).catch(() => { if (previewBox === box) title.textContent = ''; });
+  }
+  function previewTarget(card) {
+    if (card.classList.contains('ss-fav-card')) return card.classList.contains('ss-fav-card--offline') ? null : card.dataset.login;
+    return channelDetails(card).live ? cardLogin(card) : null;
+  }
+  document.addEventListener('pointerover', event => {
+    if (!settings.enabled || !settings.sidebarPreviews || event.pointerType === 'touch') return;
+    const card = event.target.closest?.(previewCards);
+    if (!card || card === previewCard) return;
+    // Hovering the favourites star means "favourite this", not "preview it".
+    if (event.target.closest('.ss-fav-star')) return;
+    const login = previewTarget(card);
+    clearTimeout(previewTimer);
+    if (!login) { hidePreview(); return; }
+    if (previewBox) { showPreview(card, login); return; }
+    previewTimer = setTimeout(() => { if (card.matches(':hover')) showPreview(card, login); }, 450);
+  }, true);
+  document.addEventListener('pointerout', event => {
+    const card = event.target.closest?.(previewCards);
+    if (!card) return;
+    if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+    clearTimeout(previewTimer);
+    if (card === previewCard) hidePreview();
+  }, true);
+  document.addEventListener('pointerdown', () => hidePreview(), true);
+  addEventListener('scroll', () => placePreview(), true);
   function expandFollowed() {
     if (!settings.enabled || !settings.showAllFollowed || !sidebar || sidebarCollapsed()) return;
     const button = sidebar.querySelector('[data-streamshade-section="followed"] [data-a-target="side-nav-show-more-button"]');
@@ -503,7 +601,7 @@
   });
   function scan() {
     if (!document.documentElement) return;
-    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); }
+    if (path !== location.pathname) { path = location.pathname; messageCache.clear(); uptime.clear(); lastCards = 0; closeHover(true); hidePreview(); }
     markSections(); markPromotions(); markShouts(); placeFarmerLink(); markChatPromotions(); markHighlights(); bindSidebar(); markSidebarCards(); renderFavourites(); askFollowedGames(); renderCategories(); expandFollowed(); moveChat(); pauseFrontPage(); cards();
     for (const line of document.querySelectorAll(chatSelector)) processMessage(line);
     for (const line of document.querySelectorAll('.user-notice-line:not([data-streamshade-checked]), [data-test-selector="user-notice-line"]:not([data-streamshade-checked])')) markChatNotice(line);
@@ -533,6 +631,6 @@
   chrome.storage.local.get(['settings', 'favourites']).then(({ settings: value, favourites: stored }) => { settings = { ...defaults, ...value }; favourites = validFavourites(stored); if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true }); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.favourites) { favourites = validFavourites(changes.favourites.newValue); favouriteSignature = ''; if (!changes.settings) scan(); }
-    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; gamesSignature = ''; applySettings(); }
+    if (area === 'local' && changes.settings) { settings = { ...defaults, ...changes.settings.newValue }; lastCards = 0; expandClicks = 0; gamesSignature = ''; if (!settings.enabled || !settings.sidebarPreviews) hidePreview(); applySettings(); }
   });
 })();

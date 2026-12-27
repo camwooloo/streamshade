@@ -38,7 +38,7 @@ When no clean backup is available, the default fallback mutes the ad. You can tu
 
 | Area | Included controls |
 | :--- | :--- |
-| **Everyday extras** | Automatically claim available channel-point bonuses; show a small player-status notice. |
+| **Everyday extras** | Automatically claim earned Twitch Drops and available channel-point bonuses; show a small player-status notice. |
 | **Chat** | Alternating message backgrounds, hidden scrollbar, chat on the left, and deleted-message styles. |
 | **Channel sidebar** | Hover to expand; hide Stories, Viewers Also Watch, suggested live channels, and recommended categories individually. |
 | **Less promotion** | Hide Bits buying, the Prime crown, and Turbo promotions, including **Try 1-Month Ad-Free**. |
@@ -52,7 +52,7 @@ When no clean backup is available, the default fallback mutes the ad. You can tu
 | **Backup & sync** | Sync settings through your Chrome profile, or export and import them as a file. |
 | **First-run setup** | Seven steps covering every playback, extras, chat, sidebar, and browsing preference, with a review before saving. |
 
-Bonus claiming only clicks the available bonus button; it never spends points or redeems rewards. Deleted-message styles can retain text received while enabled in the current tab, but cannot recover messages deleted before they arrived. 7TV emote rendering is not included.
+Bonus claiming clicks the available bonus button, with Twitch's own claim request as a backup; it never spends points or redeems rewards. Drops claiming checks your Drops inventory every few minutes while a Twitch tab is open and claims drops you have fully earned, using the session Twitch's page already has. Drops that need a linked game account still need you to link it. Deleted-message styles can retain text received while enabled in the current tab, but cannot recover messages deleted before they arrived. 7TV emote rendering is not included.
 
 ## A quick switch. A space of your own.
 
@@ -97,7 +97,7 @@ Screenshots show the actual extension interface using test data, with no persona
 6. Complete the welcome flow and **pin Streamshade** from Chrome's extensions menu.
 7. Disable your previous **Twitch-specific** uBlock script or other Twitch ad blocker, then **reload Twitch**. General uBlock filtering can stay enabled.
 
-Keep the extracted folder in place. Chrome remembers your installation across restarts. New installs default to Smart quality and hiding Turbo promotions; bonus claiming is opt-in.
+Keep the extracted folder in place. Chrome remembers your installation across restarts. New installs default to Smart quality and hiding Turbo promotions; Drops claiming is on and bonus claiming is opt-in.
 
 **Already installed?** Replace the files inside the same extension folder, click Streamshade's reload button at `chrome://extensions`, and reload Twitch. Existing preferences are preserved. Unpacked builds do not update automatically from GitHub.
 

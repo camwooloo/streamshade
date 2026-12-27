@@ -158,11 +158,23 @@ try {
   let tokenTypes = [];
   let otherGql = 0;
   let playlistCounts = new Map();
+  const dropRequests = [];
+  const dropDone = Date.now() - 3600000, dropEnd = new Date(Date.now() + 86400000).toISOString();
+  function dropsRoute(route, body) {
+    const request = route.request();
+    dropRequests.push({ op: body.operationName, auth: request.headers()['authorization'] || null, integrity: request.headers()['client-integrity'] || null, id: body.variables?.input?.dropInstanceID || null });
+    const reply = data => route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(data) });
+    if (body.operationName === 'PageWarmup') return reply({ data: {} });
+    if (body.operationName === 'DropsPage_ClaimDropRewards') return reply({ data: { claimDropRewards: { status: 'ELIGIBLE_FOR_ALL' } } });
+    const drop = (id, need, have, extra = {}) => ({ id, name: id, startAt: new Date(dropDone).toISOString(), endAt: dropEnd, requiredMinutesWatched: need, benefitEdges: [{ benefit: { name: `Reward ${id}` } }], self: { dropInstanceID: have >= need ? `42#camp#${id}` : null, isClaimed: false, currentMinutesWatched: have, hasPreconditionsMet: true, ...extra } });
+    return reply({ data: { currentUser: { id: '42', inventory: { dropCampaignsInProgress: [{ id: 'camp', name: 'Fixture campaign', endAt: dropEnd, game: { id: '1', displayName: 'Fixture Game' }, timeBasedDrops: [drop('earned', 15, 15), drop('claimed', 15, 15, { isClaimed: true }), drop('watching', 60, 20), drop('locked', 15, 15, { hasPreconditionsMet: false })] }] } } } });
+  }
   await context.route('https://gql.twitch.tv/gql', async route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     const body = route.request().postDataJSON();
     if (Array.isArray(body) && body[0]?.operationName?.startsWith('StreamshadeHome')) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(homeFixture)) });
     if (Array.isArray(body)) return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body.map(() => ({ data: { user: { stream: { createdAt: new Date(Date.now() - 3661000).toISOString() } } } }))) });
+    if (body.operationName === 'StreamshadeDrops' || body.operationName === 'DropsPage_ClaimDropRewards' || body.operationName === 'PageWarmup') return dropsRoute(route, body);
     // Token requests carry a player type; the recording fallback's video lookup (by login) does not.
     if (body.variables?.playerType) tokenTypes.push(body.variables.playerType); else otherGql++;
     await route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ data: { streamPlaybackAccessToken: { signature: 'fixture', value: 'fixture' } } }) });
@@ -502,6 +514,31 @@ try {
   assert.deepEqual(await browse.evaluate(() => ['card1', 'card2', 'card3'].map(id => getComputedStyle(document.getElementById(id)).display === 'none')), [false, true, true]);
   await browse.close();
   results.push('Quality-of-life helpers filter and highlight chat, brighten dark names, add player buttons, save screenshots, run the sleep timer, set preferred quality and hide chosen channels and categories.');
+  // Drops: claims only fully earned, unclaimed, unlocked drops, with the headers Twitch's page sent.
+  await context.route('https://www.twitch.tv/drops/inventory', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Drops</main></body></html>' }));
+  const claimsBefore = (await worker.evaluate(async () => (await chrome.storage.local.get('stats')).stats)).claims;
+  const drops = await context.newPage();
+  drops.on('pageerror', error => errors.push(error.message));
+  const inventoryMessages = [];
+  await drops.exposeFunction('ssInventory', campaigns => inventoryMessages.push(campaigns));
+  await drops.goto('https://www.twitch.tv/drops/inventory');
+  await drops.evaluate(() => {
+    window.addEventListener('message', event => { if (event.data?.source === 'streamshade:drops') window.ssInventory(event.data.campaigns); });
+    return fetch('https://gql.twitch.tv/gql', { method: 'POST', headers: { 'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko', Authorization: 'OAuth fixture-token', 'Client-Integrity': 'fixture-integrity' }, body: JSON.stringify({ operationName: 'PageWarmup', variables: {} }) });
+  });
+  for (let i = 0; i < 40 && !dropRequests.some(item => item.op === 'DropsPage_ClaimDropRewards'); i++) await new Promise(resolve => setTimeout(resolve, 1000));
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  const claimsSent = dropRequests.filter(item => item.op === 'DropsPage_ClaimDropRewards');
+  assert.deepEqual(claimsSent.map(item => item.id), ['42#camp#earned']);
+  assert.equal(claimsSent[0].auth, 'OAuth fixture-token');
+  assert.equal(claimsSent[0].integrity, 'fixture-integrity');
+  assert.equal(inventoryMessages.at(-1)?.[0]?.game, 'Fixture Game');
+  assert.equal(inventoryMessages.at(-1)?.[0]?.remainingMinutes, 40);
+  for (let i = 0; i < 20 && (await worker.evaluate(async () => (await chrome.storage.local.get('stats')).stats)).claims !== claimsBefore + 1; i++) await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal((await worker.evaluate(async () => (await chrome.storage.local.get('stats')).stats)).claims, claimsBefore + 1);
+  assert.ok(await drops.locator('#streamshade-toast').isVisible());
+  await drops.close();
+  results.push('Drops claiming claims only fully earned, unclaimed and unlocked drops with Twitch\'s own session headers, counts the claim, shows a notice, and shares campaign progress.');
 
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, enabled: false } }); });
   await twitch.waitForFunction(() => window.StreamshadeEnabled === false);

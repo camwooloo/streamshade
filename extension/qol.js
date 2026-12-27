@@ -651,6 +651,151 @@
     }
   }
 
+  // ---- Extra sort orders on category pages ----------------------------------
+  // Twitch's sort menu leaves out "Viewers (Low to High)" and "Recently Started"
+  // on some big categories such as Just Chatting, and ignores ?sort= there, but
+  // its data still serves both orders. Add the options back and, when Twitch's
+  // own list doesn't follow the choice, show the streams Twitch returns for it.
+  const extraSorts = [['VIEWER_COUNT_ASC', 'Viewers (Low to High)'], ['RECENT', 'Recently Started']];
+  let sortView = null;
+  const categorySlug = () => location.pathname.match(/^\/directory\/category\/([a-z0-9-]{1,80})\/?$/i)?.[1]?.toLowerCase() || null;
+  const urlSort = () => new URLSearchParams(location.search).get('sort');
+  function setUrlSort(value) {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set('sort', value); else url.searchParams.delete('sort');
+    history.replaceState(history.state, '', url);
+    path = location.pathname + location.search;
+  }
+  function sortMenu() {
+    const button = document.getElementById('browse-sort-drop-down');
+    if (!on('categorySorts') || !categorySlug() || !button) return;
+    const options = [...document.querySelectorAll('li[id^="browse-sort-drop-down-opt"]')];
+    if (!options.length) return;
+    const menu = options[0].parentElement;
+    const native = options.filter(option => !option.hasAttribute('data-streamshade-sort'));
+    for (const [value, label] of extraSorts) {
+      if (native.some(option => option.textContent.trim() === label) || menu.querySelector(`[data-streamshade-sort="${value}"]`)) continue;
+      const option = native[native.length - 1].cloneNode(true);
+      option.id = `streamshade-sort-${value}`;
+      option.setAttribute('data-streamshade-sort', value);
+      const text = [...option.querySelectorAll('div')].find(node => node.children.length === 0 && node.textContent.trim());
+      if (text) text.textContent = label;
+      menu.appendChild(option);
+    }
+    for (const option of menu.querySelectorAll('[data-streamshade-sort]')) {
+      const selected = sortView?.sort === option.dataset.streamshadeSort;
+      option.setAttribute('aria-selected', String(selected));
+      option.classList.toggle('ss-sort-selected', selected);
+    }
+    if (!menu.dataset.streamshadeBound) {
+      menu.dataset.streamshadeBound = '1';
+      menu.addEventListener('click', event => {
+        const option = event.target.closest('li[id^="browse-sort-drop-down-opt"], li[data-streamshade-sort]');
+        if (!option) return;
+        const value = option.getAttribute('data-streamshade-sort');
+        if (value) {
+          event.preventDefault(); event.stopPropagation();
+          setUrlSort(value);
+          button.click();
+          openSortView(value);
+        } else if (sortView) { closeSortView(); setUrlSort(null); }
+      }, true);
+    }
+  }
+  function sortLabelMatches(value) {
+    const label = extraSorts.find(item => item[0] === value)?.[1];
+    return document.getElementById('browse-sort-drop-down')?.textContent.trim() === label;
+  }
+  function closeSortView() {
+    sortView?.node.remove();
+    sortView?.tower?.removeAttribute('data-streamshade-replaced');
+    document.querySelector('#browse-sort-drop-down [data-streamshade-label]')?.removeAttribute('data-streamshade-label');
+    sortView = null;
+  }
+  function openSortView(value) {
+    const slug = categorySlug();
+    const tower = document.querySelector('a[data-a-target="preview-card-image-link"]')?.closest('.tw-tower');
+    if (!slug || !tower) return false;
+    closeSortView();
+    const node = document.createElement('div');
+    node.className = 'ss-sort-view';
+    node.innerHTML = '<div class="ss-sort-grid" role="list"></div><button type="button" class="ss-sort-more">Load more</button><p class="ss-sort-note"></p>';
+    tower.setAttribute('data-streamshade-replaced', '');
+    tower.after(node);
+    sortView = { sort: value, slug, tower, node, cursor: null, done: false, busy: false, seen: new Set() };
+    node.querySelector('.ss-sort-more').addEventListener('click', () => loadSorted());
+    new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) loadSorted(); }, { rootMargin: '600px' }).observe(node.querySelector('.ss-sort-more'));
+    loadSorted();
+    return true;
+  }
+  async function loadSorted() {
+    const view = sortView;
+    if (!view || view.busy || view.done) return;
+    view.busy = true;
+    const more = view.node.querySelector('.ss-sort-more');
+    more.textContent = 'Loading…'; more.disabled = true;
+    try {
+      const data = await gql('query StreamshadeSort($slug: String!, $sort: StreamSort, $after: Cursor) { game(slug: $slug) { streams(first: 30, after: $after, options: { sort: $sort }) { edges { cursor node { id title viewersCount createdAt previewImageURL(width: 440, height: 248) broadcaster { login displayName profileImageURL(width: 50) } } } pageInfo { hasNextPage } } } }', { slug: view.slug, sort: view.sort, after: view.cursor });
+      if (sortView !== view) return;
+      const streams = data?.game?.streams;
+      const edges = streams?.edges || [];
+      const hidden = new Set(list(settings.hiddenChannels, 300));
+      const grid = view.node.querySelector('.ss-sort-grid');
+      for (const edge of edges) {
+        const stream = edge?.node; const user = stream?.broadcaster;
+        const login = String(user?.login || '').toLowerCase();
+        if (!/^[a-z0-9_]{1,25}$/.test(login) || view.seen.has(login) || hidden.has(login)) continue;
+        view.seen.add(login);
+        grid.appendChild(sortCard(stream, user, login));
+      }
+      view.cursor = edges.at(-1)?.cursor || null;
+      view.done = !streams?.pageInfo?.hasNextPage || !view.cursor;
+      view.node.querySelector('.ss-sort-note').textContent = grid.children.length ? '' : 'No live streams found for this order.';
+    } catch {
+      view.node.querySelector('.ss-sort-note').textContent = 'Twitch did not return streams for this order. Try again in a moment.';
+    } finally {
+      view.busy = false;
+      more.disabled = false;
+      more.textContent = 'Load more';
+      more.hidden = view.done;
+    }
+  }
+  const safeImage = url => (/^https:\/\/static-cdn\.jtvnw\.net\//.test(url || '') ? url : '');
+  function sortCard(stream, user, login) {
+    const card = document.createElement('a');
+    card.className = 'ss-sort-card'; card.href = `/${login}`; card.setAttribute('role', 'listitem');
+    const thumb = document.createElement('div'); thumb.className = 'ss-sort-thumb';
+    const image = safeImage(stream.previewImageURL);
+    if (image) { const img = document.createElement('img'); img.src = `${image}${image.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 60000)}`; img.alt = ''; img.loading = 'lazy'; thumb.appendChild(img); }
+    const badge = document.createElement('span'); badge.className = 'ss-sort-badge';
+    const started = Date.parse(stream.createdAt || '');
+    const minutes = Number.isFinite(started) ? Math.max(0, Math.floor((Date.now() - started) / 60000)) : null;
+    const uptime = minutes === null ? '' : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    badge.textContent = settings.hideViewerCounts ? (uptime ? `LIVE · ${uptime}` : 'LIVE') : `${Number(stream.viewersCount || 0).toLocaleString()} viewer${stream.viewersCount === 1 ? '' : 's'}${uptime ? ' · ' + uptime : ''}`;
+    thumb.appendChild(badge);
+    const meta = document.createElement('div'); meta.className = 'ss-sort-meta';
+    const avatar = safeImage(user.profileImageURL);
+    if (avatar) { const img = document.createElement('img'); img.className = 'ss-sort-avatar'; img.src = avatar; img.alt = ''; img.loading = 'lazy'; meta.appendChild(img); }
+    const text = document.createElement('div'); text.className = 'ss-sort-text';
+    const title = document.createElement('strong'); title.textContent = String(stream.title || '').slice(0, 140); title.title = title.textContent;
+    const name = document.createElement('span'); name.textContent = String(user.displayName || login).slice(0, 25);
+    text.append(title, name); meta.appendChild(text);
+    card.append(thumb, meta);
+    return card;
+  }
+  function categorySorts() {
+    sortMenu();
+    const value = urlSort();
+    const wanted = on('categorySorts') && categorySlug() && extraSorts.some(item => item[0] === value) && !sortLabelMatches(value) ? value : null;
+    if (!wanted) { if (sortView) closeSortView(); return; }
+    if (sortView && (sortView.sort !== wanted || sortView.slug !== categorySlug() || !sortView.node.isConnected)) closeSortView();
+    if (!sortView && !openSortView(wanted)) return;
+    // Twitch's button still shows its own choice, so show ours on it.
+    const label = document.querySelector('#browse-sort-drop-down > div:first-child');
+    const text = extraSorts.find(item => item[0] === wanted)[1];
+    if (label && label.textContent !== text) { label.textContent = text; label.setAttribute('data-streamshade-label', ''); }
+  }
+
   // ---- Settings and the main loop -------------------------------------------
   function applySettings() {
     const root = document.documentElement;
@@ -676,7 +821,7 @@
     raids();
     catchUp(); recover(); theatre(); applyVolume(); controls(); vod();
     sleepCheck(); autoPip(); levelVolume(); stats(); offlineAutoplay(); tabTitle(); dropsHop();
-    if (top) { browse(); vodLengths(); }
+    if (top) { browse(); vodLengths(); categorySorts(); }
   }
   window.addEventListener('message', event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:engine' || event.data.type !== 'playback') return;

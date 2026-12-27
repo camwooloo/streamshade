@@ -37,7 +37,8 @@ export function qolSections({ toggle, icon, select, text }) {
     toggle('hideChatBits', 'Hide Bits and cheering in chat', 'Remove the Bits button from the chat box, plus Bits leaderboards and cheer banners.', 'spark')
   ) + group('filters', 'HIDDEN CHANNELS / NOT FOR YOU', 'Hide what you never watch.',
     text('hiddenChannels', 'Hidden channels', 'Never show these channels on browse and category pages.', 'shield', 'e.g. channelone, channeltwo') +
-    text('hiddenCategories', 'Hidden categories', 'Hide these categories and their streams, using the names Twitch shows. Put a name that contains commas on its own line.', 'shield', 'e.g. Slots, Just Chatting')
+    text('hiddenCategories', 'Hidden categories', 'Hide these categories and their streams, using the names Twitch shows. Put a name that contains commas on its own line.', 'shield', 'e.g. Slots, Just Chatting') +
+    toggle('categorySorts', 'More ways to sort categories', 'Add “Viewers (Low to High)” and “Recently Started” to categories where Twitch leaves them out, like Just Chatting.', 'sliders')
   ) + group('vods', 'VIDEOS / PICK UP WHERE YOU LEFT OFF', 'Better past broadcasts.',
     toggle('vodResume', 'Resume videos where you left off', 'Remember your place in past broadcasts. Saved in this browser only.', 'reset') +
     toggle('vodSpeedControl', 'Faster playback speeds', 'Add a speed button with up to 4× and Shift+> / Shift+< hotkeys.', 'bolt') +

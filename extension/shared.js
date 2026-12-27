@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   chatTimestamps: false, chatFontSize: 'default', hideChatBadges: false, hideChatHighlights: false,
   readableNames: true, chatNotes: false, hideChatExtras: false, hideChatBits: false,
   // Browse, VODs, alerts and sync
-  hiddenChannels: '', hiddenCategories: '',
+  hiddenChannels: '', hiddenCategories: '', categorySorts: true,
   vodResume: false, vodSpeedControl: true, hideVodLengths: false,
   liveNotifications: false, liveBadge: false, syncSettings: false
 });
@@ -35,7 +35,7 @@ export const ADVANCED_KEYS = Object.freeze([
   'catchUpLive', 'preferredQuality', 'autoRecover', 'autoTheatre', 'channelVolume', 'scrollVolume', 'playerHotkeys', 'screenshotButton',
   'volumeLevelling', 'liveRewind', 'sleepTimer', 'pipButton', 'autoPip', 'statsOverlay', 'blockRaids', 'stopOfflineAutoplay', 'tabTitle', 'dropsAutoSwitch',
   'highlightMentions', 'chatHighlightWords', 'chatHideWords', 'chatHideUsers', 'hideBotMessages', 'chatTimestamps', 'chatFontSize', 'hideChatBadges', 'hideChatHighlights',
-  'readableNames', 'chatNotes', 'hideChatExtras', 'hideChatBits', 'hiddenChannels', 'hiddenCategories', 'vodResume', 'vodSpeedControl', 'hideVodLengths',
+  'readableNames', 'chatNotes', 'hideChatExtras', 'hideChatBits', 'hiddenChannels', 'hiddenCategories', 'categorySorts', 'vodResume', 'vodSpeedControl', 'hideVodLengths',
   'liveNotifications', 'liveBadge', 'syncSettings', 'experimentalHome'
 ]);
 export function sanitizeSettings(input = {}) {

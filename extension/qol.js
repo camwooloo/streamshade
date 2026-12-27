@@ -44,8 +44,10 @@
   function isLive() {
     if (vodId()) return false;
     if (location.hostname === 'player.twitch.tv') return Boolean(channel());
-    return Boolean(channel()) && /^\/[a-zA-Z0-9_]{1,25}\/?$/.test(location.pathname);
+    // An offline channel page autoplays an old broadcast in the same player.
+    return Boolean(channel()) && /^\/[a-zA-Z0-9_]{1,25}\/?$/.test(location.pathname) && !offlinePage();
   }
+  function offlinePage() { return Boolean(document.querySelector('.channel-status-info--offline, .channel-root__player--offline')); }
   function liveEdge(media) { return media.buffered.length ? media.buffered.end(media.buffered.length - 1) : NaN; }
   function toast(text) {
     const root = playerRoot();
@@ -359,10 +361,11 @@
   // ---- Hide channels and categories on browse pages ------------------------
   function browse() {
     const channels = settings.enabled ? new Set(list(settings.hiddenChannels, 300)) : new Set();
-    const categories = settings.enabled ? new Set(list(settings.hiddenCategories, 100)) : new Set();
+    // Some category names contain commas, so whole lines count as names too.
+    const categories = settings.enabled ? new Set([...list(settings.hiddenCategories, 100), ...String(settings.hiddenCategories || '').split('\n').map(item => item.trim().toLowerCase()).filter(Boolean)]) : new Set();
     const onChannelPage = Boolean(channel()) && !/^\/[a-zA-Z0-9_]{1,25}\/(videos|clips|schedule|about)/.test(location.pathname) && isLive();
     for (const link of document.querySelectorAll('a[data-a-target="preview-card-image-link"]')) {
-      const card = link.closest('[data-target="directory-first-item"], [data-target=""]') || link.closest('article') || link.parentElement;
+      const card = link.closest('[data-target]') || link.closest('article') || link.parentElement;
       let login = null;
       try { login = new URL(link.href, location.href).pathname.match(/^\/([a-zA-Z0-9_]{1,25})\/?$/)?.[1]?.toLowerCase(); } catch {}
       const game = card.querySelector('[data-a-target="preview-card-game-link"]')?.textContent.trim().toLowerCase();
@@ -370,7 +373,7 @@
       if (hide) card.setAttribute('data-streamshade-hidden', ''); else card.removeAttribute('data-streamshade-hidden');
     }
     for (const link of document.querySelectorAll('a[data-a-target="tw-box-art-card-link"]')) {
-      const card = link.closest('[data-target="directory-first-item"], [data-target=""]') || link.parentElement;
+      const card = link.closest('[data-target]') || link.parentElement;
       const name = (link.getAttribute('aria-label') || card.querySelector('h2, h3')?.textContent || '').trim().toLowerCase();
       if (name && categories.has(name)) card.setAttribute('data-streamshade-hidden', ''); else card.removeAttribute('data-streamshade-hidden');
     }
@@ -520,11 +523,11 @@
     if (isLive()) lastChannelPath = location.pathname;
   }
   function offlineAutoplay() {
-    if (!top || !on('stopOfflineAutoplay') || !channel() || !isLive()) return;
+    if (!top || !on('stopOfflineAutoplay') || !channel() || vodId()) return;
     for (const button of document.querySelectorAll('[data-a-target^="player-overlay"] button, [class*="up-next"] button, [class*="upnext"] button')) {
       if (/^cancel$/i.test(button.textContent.trim())) button.click();
     }
-    const offline = document.querySelector('.channel-status-info--offline, [data-a-target="player-overlay-offline"], [class*="offline-embed"]');
+    const offline = offlinePage();
     const media = video();
     if (offline && media && !media.paused && !media.dataset.streamshadeOffline) { media.pause(); media.dataset.streamshadeOffline = '1'; }
   }
@@ -573,7 +576,7 @@
       let next = null;
       for (const filters of [['DROPS_ENABLED'], []]) {
         try {
-          const found = await gql('query StreamshadeDropsNext($slug: String!, $filters: [StreamOptionsSystemFilter!]) { game(slug: $slug) { streams(first: 30, options: { sort: VIEWER_COUNT, systemFilters: $filters }) { edges { node { broadcaster { login } } } } } }', { slug: game.slug, filters });
+          const found = await gql('query StreamshadeDropsNext($slug: String!, $filters: [SystemFilter!]) { game(slug: $slug) { streams(first: 30, options: { sort: VIEWER_COUNT, systemFilters: $filters }) { edges { node { broadcaster { login } } } } } }', { slug: game.slug, filters });
           next = found?.game?.streams?.edges?.map(edge => edge.node?.broadcaster?.login?.toLowerCase()).find(login => login && login !== name && !hidden.has(login));
           if (next) break;
         } catch {}
@@ -633,6 +636,14 @@
   }, true);
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.chatNotes) { notes = changes.chatNotes.newValue || {}; scanChat(true); } });
 
+  // ---- Spoiler-free video lengths -------------------------------------------
+  function vodLengths() {
+    if (!on('hideVodLengths')) { document.querySelectorAll('[data-streamshade-length]').forEach(node => node.removeAttribute('data-streamshade-length')); return; }
+    for (const stat of document.querySelectorAll('a[href*="/videos/"] .tw-media-card-stat:not([data-streamshade-length])')) {
+      if (/^\d{1,2}(:\d\d){1,2}$/.test(stat.textContent.trim())) stat.setAttribute('data-streamshade-length', '');
+    }
+  }
+
   // ---- Settings and the main loop -------------------------------------------
   function applySettings() {
     const root = document.documentElement;
@@ -658,7 +669,7 @@
     raids();
     catchUp(); recover(); theatre(); applyVolume(); controls(); vod();
     sleepCheck(); autoPip(); levelVolume(); stats(); offlineAutoplay(); tabTitle(); dropsHop();
-    if (top) browse();
+    if (top) { browse(); vodLengths(); }
   }
   window.addEventListener('message', event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'streamshade:engine' || event.data.type !== 'playback') return;

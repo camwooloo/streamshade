@@ -15,11 +15,13 @@ html.ss-chatFont .chat-scrollable-area__message-container,html.ss-chatFont .chat
 html.ss-hideChatBadges .chat-line__message .chat-badge,html.ss-hideChatBadges .chat-line__message [data-a-target="chat-badge"],html.ss-hideChatBadges .chat-line__message .chat-line__message--badges{display:none!important}
 html.ss-hideChatHighlights .community-highlight-stack,html.ss-hideChatHighlights [class*="community-highlight-stack"],html.ss-hideChatHighlights .pinned-chat__message,html.ss-hideChatHighlights [data-a-target="pinned-chat"]{display:none!important}
 html.ss-hideChatExtras [data-test-selector="community-prediction-highlight-header"],html.ss-hideChatExtras [class*="prediction-highlight"],html.ss-hideChatExtras [data-test-selector="hype-chat-pinned"],html.ss-hideChatExtras [class*="paid-pinned-chat"]{display:none!important}
-html.ss-hideChatBits [data-a-target="bits-button"],html.ss-hideChatBits [data-test-selector="bits-button"],html.ss-hideChatBits .chat-input [aria-label^="Cheer"],html.ss-hideChatBits .chat-input [aria-label*="Bits"],html.ss-hideChatBits .channel-leaderboard,html.ss-hideChatBits [class*="channel-leaderboard"],html.ss-hideChatBits [data-test-selector="channel-leaderboard-container"],html.ss-hideChatBits [data-a-target="bits-cheer-banner"],html.ss-hideChatBits [class*="cheer-banner"]{display:none!important}
+html.ss-hideChatBits [data-a-target="bits-button"],html.ss-hideChatBits [data-test-selector="bits-button"],html.ss-hideChatBits .chat-input [aria-label^="Cheer"],html.ss-hideChatBits .channel-leaderboard,html.ss-hideChatBits [class*="channel-leaderboard"],html.ss-hideChatBits [data-test-selector="channel-leaderboard-container"],html.ss-hideChatBits [data-a-target="bits-cheer-banner"],html.ss-hideChatBits [class*="cheer-banner"]{display:none!important}
 /* Browse */
 [data-streamshade-hidden]{display:none!important}
 /* VODs */
-html.ss-hideVodLengths a[data-a-target="preview-card-image-link"][href*="/videos/"] .tw-media-card-stat,
+html.ss-hideVodLengths [data-streamshade-length],
 html.ss-hideVodLengths a[href*="/videos/"] [data-a-target="video-time"],
 html.ss-hideVodLengths [data-a-target="player-seekbar-duration"],
-html.ss-hideVodLengths [data-a-target="player-seekbar"]{visibility:hidden!important}
+html.ss-hideVodLengths [data-a-target="player-seekbar"],
+html.ss-hideVodLengths .vod-seekbar-time-labels,
+html.ss-hideVodLengths .seekbar-bar{visibility:hidden!important}

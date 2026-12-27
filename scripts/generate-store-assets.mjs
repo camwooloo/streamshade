@@ -52,12 +52,17 @@ try {
   };
   const playerImage = await sectionImage('player');
   const chatImage = await sectionImage('chat-plus');
+  await mkdir('artifacts', { recursive: true });
+  await writeFile('artifacts/store-chat.png', Buffer.from(chatImage.split(',')[1], 'base64'));
 
 
   const popup = await browser.newPage();
   await popup.setViewportSize({ width: 400, height: 600 });
   await popup.goto(`${base}/ui/popup.html`);
   await popup.locator('#all-settings').waitFor();
+  await popup.evaluate(() => document.fonts.ready);
+  await mkdir('artifacts', { recursive: true });
+  await writeFile('artifacts/store-popup.png', await popup.screenshot({ animations: 'disabled' }));
   await popup.evaluate(async () => { document.querySelector('#group-player').open = true; await document.fonts.ready; document.querySelector('.popup-main').scrollTo(0, document.querySelector('.popup-section-heading:nth-of-type(2)')?.offsetTop - 12 || 250); await new Promise(requestAnimationFrame); });
   const popupImage = `data:image/png;base64,${(await popup.screenshot({ animations: 'disabled' })).toString('base64')}`;
   // Popup's channel sidebar group, for the favourites screenshot.
@@ -69,7 +74,9 @@ try {
     document.querySelector('.popup-main').scrollTo(0, group.offsetTop - 12);
     await new Promise(requestAnimationFrame);
   });
-  const popupSidebarImage = `data:image/png;base64,${(await popup.screenshot({ animations: 'disabled' })).toString('base64')}`;
+  const popupSidebarShot = await popup.screenshot({ animations: 'disabled' });
+  await writeFile('artifacts/store-popup-sidebar.png', popupSidebarShot);
+  const popupSidebarImage = `data:image/png;base64,${popupSidebarShot.toString('base64')}`;
 
   // The Watch wall home page on a mock Twitch front page with made-up channels.
   await worker.evaluate(async ({ defaults, favourites }) => chrome.storage.local.set({ settings: { ...defaults, experimentalHome: true }, favourites }), { defaults: DEFAULTS, favourites });
@@ -80,8 +87,14 @@ try {
   await twitch.waitForFunction(() => document.querySelectorAll('#ss-home .ss-home-tile').length >= 4 && document.querySelector('.ss-fav-section') && [...document.images].every(img => img.complete), null, { timeout: 20000 });
   await twitch.evaluate(() => document.fonts.ready);
   await twitch.waitForTimeout(500);
-  const homeImage = `data:image/png;base64,${(await twitch.screenshot({ animations: 'disabled' })).toString('base64')}`;
-  const favImage = `data:image/png;base64,${(await twitch.screenshot({ animations: 'disabled', clip: { x: 0, y: 51, width: 240, height: 380 } })).toString('base64')}`;
+  // Raw captures are also kept for the promo video (promo-video/render.mjs).
+  await mkdir('artifacts', { recursive: true });
+  const homeShot = await twitch.screenshot({ animations: 'disabled' });
+  const favShot = await twitch.screenshot({ animations: 'disabled', clip: { x: 0, y: 51, width: 240, height: 380 } });
+  await writeFile('artifacts/store-home.png', homeShot);
+  await writeFile('artifacts/store-favourites.png', favShot);
+  const homeImage = `data:image/png;base64,${homeShot.toString('base64')}`;
+  const favImage = `data:image/png;base64,${favShot.toString('base64')}`;
   await worker.evaluate(async defaults => chrome.storage.local.set({ settings: defaults, favourites: [] }), DEFAULTS);
   const mark = `data:image/svg+xml;base64,${(await readFile('extension/icons/mark.svg')).toString('base64')}`;
   const sans = `data:font/woff2;base64,${(await readFile('extension/fonts/manrope-latin-600-normal.woff2')).toString('base64')}`;

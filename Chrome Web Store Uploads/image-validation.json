@@ -1,26 +1,5 @@
 [
   {
-    "filename": "Screenshot-01-Stream-Protection-1280x800.png",
-    "width": 1280,
-    "height": 800,
-    "channels": 3,
-    "format": "24-bit PNG, no alpha"
-  },
-  {
-    "filename": "Screenshot-03-Chat-and-Sidebar-1280x800.png",
-    "width": 1280,
-    "height": 800,
-    "channels": 3,
-    "format": "24-bit PNG, no alpha"
-  },
-  {
-    "filename": "Screenshot-05-Guided-Setup-1280x800.png",
-    "width": 1280,
-    "height": 800,
-    "channels": 3,
-    "format": "24-bit PNG, no alpha"
-  },
-  {
     "filename": "Screenshot-02-Quick-Controls-1280x800.png",
     "width": 1280,
     "height": 800,
@@ -28,7 +7,28 @@
     "format": "24-bit PNG, no alpha"
   },
   {
-    "filename": "Screenshot-04-Browse-and-Declutter-1280x800.png",
+    "filename": "Screenshot-01-Watch-Wall-Home-1280x800.png",
+    "width": 1280,
+    "height": 800,
+    "channels": 3,
+    "format": "24-bit PNG, no alpha"
+  },
+  {
+    "filename": "Screenshot-03-Favourites-1280x800.png",
+    "width": 1280,
+    "height": 800,
+    "channels": 3,
+    "format": "24-bit PNG, no alpha"
+  },
+  {
+    "filename": "Screenshot-04-Player-Upgrades-1280x800.png",
+    "width": 1280,
+    "height": 800,
+    "channels": 3,
+    "format": "24-bit PNG, no alpha"
+  },
+  {
+    "filename": "Screenshot-05-Chat-Filters-1280x800.png",
     "width": 1280,
     "height": 800,
     "channels": 3,

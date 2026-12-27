@@ -6,32 +6,77 @@ Streamshade — Twitch companion
 
 ## Short description
 
-Customize Twitch with VAFT stream protection, quieter navigation, chat styling, and optional bonus-point claiming.
+Favourites first, fewer interruptions: ad-break handling, a home page for your channels, auto-claim drops and chat filters.
 
 ## Detailed description
 
-Make Twitch feel more like your space.
+Streamshade 1.0 — a little less noise, a lot more live.
 
-Streamshade combines configurable stream protection with small improvements to Twitch's interface. Start with a guided setup, then adjust everything from the toolbar popup or All settings.
+Make Twitch feel like your space. Streamshade brings ad-break handling, a home page built around your favourite channels, a smarter player, a calmer chat and dozens of small fixes together in one Chrome extension. Change every setting straight from the toolbar.
 
-Stream protection:
-- Smart quality uses the bundled VAFT engine to try higher-quality clean replacement streams during ad breaks.
-- Low-bandwidth prefers a lighter replacement near 360p.
-- Mute ads keeps normal playback and silences the ad.
-- When no clean replacement is available, choose muted ad playback or waiting for a clean stream.
+A HOME PAGE FOR YOUR CHANNELS (optional, experimental)
+• Replace Twitch's recommendations with a Watch wall: your live favourites first, then followed channels in your sidebar order.
+• Offline favourites with when they were last live, and a schedule of who is going live soon, with a Just started filter.
+• See the drops running right now with your progress, and 24/7 channels for those games first.
+• Top categories at a glance. Twitch's own recommendations come back only if you switch them on.
+• Watch together: pick up to four channels and watch them side by side with one chat.
+• Choose Wall, Shelves or Compact, how many big tiles you want, and which sections to show.
 
-Make it yours:
-- Hide Turbo trial promotions, Bits purchase buttons, and the Prime crown.
-- Hide Stories and selected sidebar recommendations.
-- Expand a collapsed channel list on hover.
-- Alternate chat message backgrounds, hide the scrollbar, or move chat to the left.
-- Choose how already-received deleted messages appear.
-- Show available stream uptime on preview cards.
-- Pause front-page carousel autoplay and optionally claim channel-point bonuses.
+FAVOURITES AND GO-LIVE ALERTS
+• Star channels to pin them at the top of your sidebar, and show every followed channel instead of a shortened list.
+• Optional desktop notifications when a favourite goes live, and a live count on the toolbar icon.
 
-Settings and aggregate counters stay in your browser. No analytics, Streamshade account, or external proxy. Twitch data is processed only for the enabled features; see the privacy policy for details.
+CHOOSE HOW TO HANDLE AD BREAKS
+• Smart quality: uses the bundled VAFT engine to look for a clean replacement stream at your current resolution before trying lower-quality alternatives.
+• Low-bandwidth: prefers a lighter replacement stream near 360p during ad breaks.
+• Mute ads: keeps normal ad playback and temporarily silences the video.
+• When every stream has ads, play the channel's own recording a little behind live instead of freezing.
+• Your sound comes back after the break: a replaced ad never touches the volume.
 
-Important: replacement-stream availability depends on Twitch. Ads may still appear, quality may be reduced, and playback may buffer. Do not combine this with another Twitch-specific ad blocker. General uBlock filtering can remain enabled. Independent of Twitch and 7TV. Uses the MIT-licensed VAFT engine from TwitchAdSolutions.
+A SMARTER PLAYER
+• Start every stream at your preferred quality instead of Auto.
+• Catch up to live automatically after the stream falls behind.
+• Recover from player errors and frozen streams, and skip the mature-content prompt.
+• Rewind a live stream by a minute (when the streamer saves broadcasts).
+• Screenshot button, sleep timer, picture-in-picture and a stats overlay.
+• Remember volume per channel, scroll to change volume, volume levelling and extra hotkeys.
+• Open streams in theatre mode, show the channel in the tab title.
+
+STAY WHERE YOU WANT TO BE
+• Don't follow raids, and stop autoplay when a stream ends.
+• Keep earning drops: when a stream ends or changes game, switch to another live channel in the same category.
+• Claim channel-point bonuses and finished drops automatically. Streamshade never spends points or redeems rewards.
+
+ONLY THE CHAT YOU WANT
+• Highlight mentions of you and words you care about.
+• Hide words, users and common bots.
+• Hide Bits and cheering, badges, pinned messages, predictions and Hype Chat pins.
+• Timestamps, bigger text, readable username colours and private notes on chatters.
+• Alternating message backgrounds, chat on the left and deleted-message styles.
+
+A QUIETER TWITCH
+• Hide viewer counts, sponsored streams, streamer shoutouts, hype trains and gift-sub banners.
+• Hide Bits purchase buttons, the Prime crown and Turbo promotions.
+• Hide Stories and sidebar recommendations; expand the collapsed sidebar on hover.
+• Hide channels and categories you never watch from browse pages.
+• Resume past broadcasts where you left off, play them up to 4×, or hide their lengths to avoid spoilers.
+• Show stream uptime on preview cards and pause front-page autoplay.
+
+YOUR SETTINGS, EVERYWHERE
+• Every option lives in the toolbar popup, with a full settings page when you want more room.
+• Sync settings across computers with your Chrome profile, or export and import them as a file.
+• A guided setup covers the essentials when you first install.
+
+LOCAL PREFERENCES, NO ANALYTICS
+Settings stay in your browser (or your Chrome profile if you turn on sync). No Streamshade account, analytics or external proxy. Requests go only to Twitch. Go-live alerts ask for permission when you switch them on and send only your favourite channel names to Twitch. See the privacy policy for details.
+
+PLEASE NOTE
+Replacement streams depend on Twitch and may not always be available. Ad-free playback and higher-resolution replacements are not guaranteed. Twitch player and layout changes can affect features. Disable other Twitch-specific ad blockers or uBlock Twitch scripts before using Streamshade, then reload Twitch. General uBlock filtering can stay enabled.
+
+Streamshade is open source and uses the MIT-licensed VAFT engine from TwitchAdSolutions. It is an independent project, not affiliated with or endorsed by Twitch, 7TV or TwitchAdSolutions contributors.
+
+Source, releases and support:
+https://github.com/camwooloo/streamshade
 
 ## Single purpose
 
@@ -39,13 +84,17 @@ Provide a customizable Twitch viewing experience by reducing playback interrupti
 
 ## Permission justification
 
-`storage`: stores viewing preferences, setup completion, and aggregate ad-break/bonus counters locally. Does not persist browsing history, chat messages, credentials, or playback tokens.
+`storage`: stores viewing preferences, starred favourite channels, setup completion, and aggregate ad-break/bonus counters locally. Optional, off-by-default features also store per-channel volume, video resume positions and private chatter notes locally; turning on sync copies preferences (not those lists) to `chrome.storage.sync`. Does not persist chat messages, credentials, or playback tokens.
+
+`alarms`: schedules the two-minute favourites live check, only while go-live notifications or the live badge are on.
+
+Optional `notifications` and `https://gql.twitch.tv/*`: requested at runtime only when the person switches on go-live notifications or the live badge. Used to look up whether favourite channels are live and show a notification.
 
 Twitch content-script access: runs on www.twitch.tv, player.twitch.tv, and m.twitch.tv to apply the selected player and interface features. No all-sites access is requested.
 
 ## Reviewer notes
 
-The executable extension is self-contained in the ZIP. `engine/vaft.js` is generated from a pinned, MIT-licensed VAFT v230 source (ryanbr/TwitchAdSolutions). The MAIN-world integration wraps only same-origin classic blob workers initiated by Twitch. It includes the bundled ad-handling functions and imports the original Twitch blob worker. No Streamshade code, feature flags, or JavaScript updates are downloaded from a remote service; updates require an extension release. This integration runs without extension APIs. Please assess this design under the MV3 context-isolation exemption. The isolated content scripts bridge settings and limited player statuses; arbitrary background fetches are not exposed.
+The executable extension is self-contained in the ZIP. `engine/vaft.js` is generated from a pinned, MIT-licensed VAFT 68.24.2 source (Helli24/TwitchAdSolutions). The MAIN-world integration wraps only same-origin classic blob workers initiated by Twitch. It includes the bundled ad-handling functions and imports the original Twitch blob worker. No Streamshade code, feature flags, or JavaScript updates are downloaded from a remote service; updates require an extension release. This integration runs without extension APIs. Please assess this design under the MV3 context-isolation exemption. The isolated content scripts bridge settings and limited player statuses; arbitrary background fetches are not exposed.
 
 Data disclosure preparation: review authentication information (transient Twitch authorization/device/session headers), website content (playlists, rendered chat, card metadata), user activity (bonus-button clicks), and Twitch URLs/channel identifiers. Do not select a blanket “no user data handled” claim solely because there is no Streamshade server. Disclosures must match the final code and hosted privacy policy.
 

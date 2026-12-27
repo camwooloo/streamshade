@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New home page · Streamshade</title><link rel="icon" href="../icons/mark.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="home-intro.css"><script src="home-intro.js" type="module"></script></head>
+<body data-view="home-intro"><header class="topbar"><a class="brand" href="options.html"><img src="../icons/mark.svg" width="36" height="36" alt=""><span>streamshade<span class="brand-period">.</span></span></a><span class="version-label">EXPERIMENTAL</span></header>
+<main class="intro-shell">
+<section class="intro-hero"><div><span class="eyebrow"><i class="live-dot"></i> EXPERIMENTAL · NEW HOME PAGE</span><h1>A home page that is <em>only your channels.</em></h1><p>No recommended streams, no autoplaying carousel, no Continue Watching. Just your favourites, everyone you follow, and drops worth watching.</p></div>
+<div class="wall-sketch" aria-hidden="true"><div class="sketch-wall"><span class="fav"><i></i></span><span class="fav"><i></i></span><span class="fav"><i></i></span><span><i></i></span><div class="sketch-drops"><b></b><b></b><b></b></div></div><div class="sketch-side"><em></em><em></em><em></em><em></em><em></em><em></em></div></div></section>
+<ol class="intro-steps">
+<li><span>01</span><strong>Favourites on the wall</strong><p>Hover a channel in the sidebar and click the star. Live favourites fill the wall first, and a muted preview plays when you hover one.</p></li>
+<li><span>02</span><strong>Then everyone you follow</strong><p>Live channels you follow fill any spare wall slots, then the Also live list, in the same order as your sidebar.</p></li>
+<li><span>03</span><strong>Drops worth watching</strong><p>Active drop campaigns for your account, with 24/7 channels for those games first so your progress keeps ticking.</p></li>
+</ol>
+<section class="intro-pick" aria-labelledby="pick-title"><h2 id="pick-title">Make it yours</h2><p>Change any of this later with Customise on the home page.</p>
+<fieldset class="layout-cards"><legend>Layout</legend>
+<label><input type="radio" name="layout" value="wall"><span class="mini mini-wall" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></span><strong>Wall</strong><small>Big tiles for favourites, a list of everyone else beside them.</small></label>
+<label><input type="radio" name="layout" value="shelves"><span class="mini mini-shelves" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em><em></em><em></em><em></em><em></em></span><strong>Shelves</strong><small>Full-width rows of tiles, one section after another.</small></label>
+<label><input type="radio" name="layout" value="compact"><span class="mini mini-compact" aria-hidden="true"><em></em><em></em><em></em><em></em><em></em><b></b></span><strong>Compact</strong><small>No thumbnails. A dense list you can scan at a glance.</small></label>
+</fieldset>
+<div class="pick-row"><label class="pick-tiles">Tiles on the wall <select id="tiles"></select></label></div>
+<fieldset class="pick-sections" id="pick-sections"><legend>Sections</legend></fieldset>
+</section>
+<section class="intro-status" id="intro-status">
+<div><strong id="status-title">The new home page is off</strong><span id="status-detail">Twitch shows its normal front page.</span></div>
+<div class="intro-actions"><button class="setup-primary" id="turn-on" type="button">Turn on the new home page</button><a class="setup-secondary" id="open-twitch" href="https://www.twitch.tv/" target="_blank" rel="noreferrer" hidden>Open Twitch home ↗</a><button class="setup-secondary" id="turn-off" type="button" hidden>Turn it off</button></div>
+</section>
+<p class="intro-note" id="fav-note" hidden>Favourite channels are switched off, so the wall will show the channels you follow. <button class="text-button" id="fav-on" type="button">Turn favourites on</button></p>
+<p class="intro-caveat">This is experimental. It reads your followed channels and drops from Twitch using your own signed-in session, in this tab only, and saves nothing. If Twitch changes its page, switch it off here or in settings.</p>
+</main><div class="toast" role="status" aria-live="polite" id="toast"></div></body></html>

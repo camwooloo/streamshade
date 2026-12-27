@@ -31,13 +31,9 @@ export const CHOICES = Object.freeze({
 });
 export const TEXT_LIMITS = Object.freeze({ chatHighlightWords: 600, chatHideWords: 600, chatHideUsers: 600, hiddenChannels: 1200, hiddenCategories: 600 });
 // The first-run setup covers the essentials; these extras live in the popup and settings page.
-export const ADVANCED_KEYS = Object.freeze([
-  'catchUpLive', 'preferredQuality', 'autoRecover', 'autoTheatre', 'channelVolume', 'scrollVolume', 'playerHotkeys', 'screenshotButton',
-  'volumeLevelling', 'liveRewind', 'sleepTimer', 'pipButton', 'autoPip', 'statsOverlay', 'blockRaids', 'stopOfflineAutoplay', 'tabTitle', 'dropsAutoSwitch',
-  'highlightMentions', 'chatHighlightWords', 'chatHideWords', 'chatHideUsers', 'hideBotMessages', 'chatTimestamps', 'chatFontSize', 'hideChatBadges', 'hideChatHighlights',
-  'readableNames', 'chatNotes', 'hideChatExtras', 'hideChatBits', 'hiddenChannels', 'hiddenCategories', 'vodResume', 'vodSpeedControl', 'hideVodLengths',
-  'liveNotifications', 'liveBadge', 'syncSettings', 'experimentalHome'
-]);
+// Settings that first-run setup leaves out. Setup now walks through every
+// group, so this is empty; keep it for anything added later.
+export const ADVANCED_KEYS = Object.freeze([]);
 export function sanitizeSettings(input = {}) {
   return Object.fromEntries(Object.entries(DEFAULTS).map(([key, value]) => {
     const raw = input?.[key];
@@ -57,7 +53,7 @@ export const HOME_LAYOUTS = ['wall', 'shelves', 'compact'];
 export const HOME_TILES = [1, 2, 3, 4, 6, 8];
 export const HOME_DEFAULTS = Object.freeze({
   layout: 'wall', tiles: 4, together: true,
-  sections: Object.freeze({ wall: true, alsoLive: true, offline: true, schedule: true, drops: true, categories: true, recommended: false })
+  sections: Object.freeze({ wall: true, alsoLive: true, offline: true, schedule: true, followedGames: true, drops: true, categories: true, recommended: false })
 });
 export function sanitizeHome(input = {}) {
   const sections = input && typeof input.sections === 'object' ? input.sections : {};

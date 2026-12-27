@@ -186,5 +186,5 @@ test('settings sanitizer keeps choices and capped text, and rejects anything els
   assert.equal(value.hiddenChannels.length, 1200);
   assert.equal(value.catchUpLive, true);
   assert.deepEqual(parseList(' Foo, bar\nfoo,, '), ['foo', 'bar']);
-  assert.ok(ADVANCED_KEYS.includes('liveNotifications') && !ADVANCED_KEYS.includes('sidebarHover'));
+  assert.deepEqual([...ADVANCED_KEYS], [], 'first-run setup covers every setting');
 });

@@ -168,13 +168,27 @@
     const next = 'nextSegment { startAt endAt title categories { displayName } }';
     const segments = 'segments(first: 1, startingAt: $now) { startAt endAt title categories { displayName } }';
     const viaFollows = (shape, vars) => ({ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule${vars} { currentUser { follows(first: 100) { edges { node { ${user(shape)} } } } } }`, variables: vars ? { now: new Date().toISOString() } : {} });
-    const viaLogins = (shape, vars) => ({ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule($logins: [String!]${vars ? ', $now: Time' : ''}) { users(logins: $logins) { ${user(shape)} } }`, variables: vars ? { logins, now: new Date().toISOString() } : { logins } });
-    const queries = [viaFollows(next, ''), viaFollows(segments, '($now: Time)')];
-    if (logins.length) queries.push(viaLogins(next, false), viaLogins(segments, true));
-    const found = await firstWorking(queries, data => {
-      const nodes = data?.currentUser?.follows?.edges?.map(edge => edge?.node) || data?.users;
-      return Array.isArray(nodes) && nodes.some(node => node?.channel?.schedule !== undefined) ? nodes : null;
-    });
+    const viaLogins = (shape, vars, chunk) => ({ operationName: 'StreamshadeHomeSchedule', query: `query StreamshadeHomeSchedule($logins: [String!]${vars ? ', $now: Time' : ''}) { users(logins: $logins) { ${user(shape)} } }`, variables: vars ? { logins: chunk, now: new Date().toISOString() } : { logins: chunk } });
+    const hasSchedules = nodes => Array.isArray(nodes) && nodes.some(node => node?.channel?.schedule !== undefined) ? nodes : null;
+    let found = await firstWorking([viaFollows(next, ''), viaFollows(segments, '($now: Time)')], data => hasSchedules(data?.currentUser?.follows?.edges?.map(edge => edge?.node)));
+    // Twitch limits how costly one query may be, so ask for schedules a few channels at a time.
+    if (!found.value) {
+      try {
+        const [list] = await gql([{ operationName: 'StreamshadeHomeFollows', query: 'query StreamshadeHomeFollows { currentUser { follows(first: 100) { edges { node { login } } } } }' }]);
+        const all = (list?.data?.currentUser?.follows?.edges || []).map(edge => edge?.node?.login).filter(loginOk).map(login => login.toLowerCase());
+        logins = [...new Set([...logins, ...all])].slice(0, 100);
+      } catch { /* keep the channels we already know */ }
+    }
+    for (const [shape, vars] of [[next, false], [segments, true]]) {
+      if (found.value || !logins.length) break;
+      const chunks = [];
+      for (let i = 0; i < logins.length; i += 20) chunks.push(logins.slice(i, i + 20));
+      try {
+        const results = await gql(chunks.map(chunk => viaLogins(shape, vars, chunk)));
+        const nodes = hasSchedules(results.flatMap(result => result?.data?.users || []));
+        found = nodes ? { value: nodes, error: '' } : { value: null, error: reason(results.find(result => result?.errors)) || found.error };
+      } catch (error) { found = { value: null, error: text(String(error?.message || error), 160) }; }
+    }
     if (!found.value) return { schedule: null, error: found.error };
     const soon = Date.now() + 36 * 3600000;
     const items = found.value.filter(node => node && loginOk(node.login)).flatMap(node => {
@@ -236,10 +250,17 @@
       const result = name => results[ops.findIndex(op => op.operationName === name)];
       const [followed, drops, inventory] = results;
       const favs = result('StreamshadeHomeFavourites');
-      out.categories = (result('StreamshadeHomeCategories')?.data?.games?.edges || []).map(edge => edge?.node).filter(node => node?.name)
-        .map(node => ({ name: text(node.displayName, 80) || text(node.name, 80), slug: text(node.slug, 80), viewers: Number.isFinite(node.viewersCount) ? node.viewersCount : null, art: image(node.boxArtURL) }))
-        .sort((a, b) => (b.viewers || 0) - (a.viewers || 0)).slice(0, 12);
-      if (sections.categories && !out.categories.length) out.errors.categories = reason(result('StreamshadeHomeCategories')) || 'empty answer';
+      const toCategory = node => ({ name: text(node.displayName, 80) || text(node.name, 80), slug: text(node.slug, 80), viewers: Number.isFinite(node.viewersCount) ? node.viewersCount : null, art: image(node.boxArtURL || node.avatarURL) });
+      const pickGames = data => { const nodes = (data?.games || data?.directoriesWithTags)?.edges?.map(edge => edge?.node).filter(node => node?.name); return nodes?.length ? nodes : null; };
+      let topGames = pickGames(result('StreamshadeHomeCategories')?.data);
+      if (sections.categories && !topGames) {
+        // Fall back to the shape Twitch's own Browse page uses, then to the plain list.
+        const browse = (args, art) => ({ operationName: 'StreamshadeHomeCategories', query: `query StreamshadeHomeCategories { ${args} { edges { node { name slug displayName viewersCount ${art} } } } }` });
+        const found = await firstWorking([browse('directoriesWithTags(first: 12, options: { sort: VIEWER_COUNT })', 'avatarURL(width: 144, height: 192)'), browse('games(first: 12)', 'boxArtURL(width: 144, height: 192)')], pickGames);
+        topGames = found.value;
+        if (!topGames) out.errors.categories = reason(result('StreamshadeHomeCategories')) || found.error || 'empty answer';
+      }
+      out.categories = (topGames || []).map(toCategory).sort((a, b) => (b.viewers || 0) - (a.viewers || 0)).slice(0, 12);
       if (sections.schedule) { const found = await schedule([...new Set([...logins, ...favourites])].slice(0, 100)); out.schedule = found.schedule; out.errors.schedule = found.error; }
       if (sections.followedGames) { const found = await loadFollowedGames(); out.followedGames = found.games; out.errors.followedGames = found.error; }
       out.signedIn = Boolean(followed?.data?.currentUser);

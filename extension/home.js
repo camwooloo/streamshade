@@ -10,7 +10,16 @@
   const homeDefaults = globalThis.StreamshadeHomeDefaults;
   const LAYOUTS = { wall: 'Wall', shelves: 'Shelves', compact: 'Compact' };
   const TILES = [1, 2, 3, 4, 6, 8];
-  const SECTIONS = { wall: 'Your wall', alsoLive: 'Also live', offline: 'Offline favourites', schedule: 'Schedule', drops: 'Drops', categories: 'Top categories', recommended: 'Twitch recommendations' };
+  const SECTIONS = {
+    wall: ['Your wall', 'Big tiles: live favourites first, then followed channels'],
+    alsoLive: ['Also live', 'Everyone else you follow who is live'],
+    offline: ['Offline favourites', 'When each favourite was last live'],
+    schedule: ['Schedule', 'Going live soon, with a Just started filter'],
+    followedGames: ['Categories you follow', 'The games and categories you follow on Twitch'],
+    drops: ['Drops', 'Campaigns, your progress and 24/7 channels'],
+    categories: ['Top categories', 'The most watched games right now'],
+    recommended: ['Twitch recommendations', 'Twitch’s own suggestions, below your channels']
+  };
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>';
   const PAIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg>';
   let settings = { ...defaults };
@@ -88,7 +97,7 @@
   function request() {
     if (!active() || Date.now() - requested < 15000) return;
     requested = Date.now();
-    window.postMessage({ source: 'streamshade:content', type: 'home', favourites: favourites.map(item => item.login), sections: home.sections }, location.origin);
+    window.postMessage({ source: 'streamshade:content', type: 'home', favourites: favourites.map(item => item.login), followed: sidebarOrder(), sections: home.sections }, location.origin);
   }
   function go(path) {
     stopPreview();
@@ -233,46 +242,95 @@
     card.append(list);
     return card;
   }
-  function categoryCard(category) {
+  function categoryCard(category, followed = false) {
     const anchor = el('a', 'ss-home-category');
     anchor.href = category.slug ? `/directory/category/${encodeURIComponent(category.slug)}` : `/directory/game/${encodeURIComponent(category.name)}`;
     anchor.dataset.nav = '';
     const art = el('span', 'ss-home-category-art');
     if (category.art) { const img = el('img'); img.src = category.art; img.alt = ''; img.loading = 'lazy'; art.append(img); }
     anchor.append(art, el('strong', '', category.name));
-    if (Number.isFinite(category.viewers)) anchor.append(el('span', 'ss-home-mono', `${count(category.viewers)} watching`));
+    if (followed && !category.viewers) { anchor.classList.add('ss-home-category--quiet'); anchor.append(el('span', 'ss-home-mono', 'Nobody live')); }
+    else if (Number.isFinite(category.viewers)) anchor.append(el('span', 'ss-home-mono', `${count(category.viewers)} watching`));
     return anchor;
   }
 
-  function choice(type, name, checked, text, onChange) {
-    const label = el('label', 'ss-home-choice'); const input = el('input');
-    input.type = type; if (name) input.name = name; input.checked = checked;
-    input.addEventListener('change', () => onChange(input));
-    label.append(input, document.createTextNode(text));
-    return label;
-  }
+  const SKETCH = {
+    wall: '<i></i><i></i><i></i><i></i><b></b>',
+    shelves: '<i></i><i></i><i></i><i></i><em></em><em></em><em></em><em></em><em></em>',
+    compact: '<em></em><em></em><em></em><em></em><em></em><b></b>'
+  };
+  const LAYOUT_NOTES = { wall: 'Big tiles, list beside', shelves: 'Full-width rows', compact: 'No thumbnails' };
   function customisePanel() {
-    const panel = el('form', 'ss-home-customise');
+    const panel = el('form', 'ss-cz');
     panel.setAttribute('aria-label', 'Customise your home page');
     panel.addEventListener('submit', event => event.preventDefault());
-    const layout = el('fieldset'); layout.append(el('legend', '', 'Layout'));
-    for (const [key, name] of Object.entries(LAYOUTS)) layout.append(choice('radio', 'ss-home-layout', home.layout === key, name, () => saveHome({ layout: key })));
-    const tiles = el('fieldset'); tiles.append(el('legend', '', 'Tiles on the wall'));
-    const select = el('select'); select.setAttribute('aria-label', 'Tiles on the wall');
-    for (const value of TILES) { const option = el('option', '', String(value)); option.value = String(value); option.selected = home.tiles === value; select.append(option); }
-    select.addEventListener('change', () => saveHome({ tiles: Number(select.value) }));
-    tiles.append(select);
-    const sections = el('fieldset', 'ss-home-sections'); sections.append(el('legend', '', 'Sections'));
-    for (const [key, name] of Object.entries(SECTIONS)) sections.append(choice('checkbox', '', home.sections[key], name, input => saveHome({ sections: { [key]: input.checked } })));
-    const extras = el('fieldset'); extras.append(el('legend', '', 'Extras'));
-    extras.append(choice('checkbox', '', home.together, 'Watch together buttons', input => saveHome({ together: input.checked })));
+    const head = el('div', 'ss-cz-head');
+    const title = el('div'); title.append(el('h2', '', 'Customise your home page'), el('p', '', 'Changes save straight away and stay in this browser.'));
     const reset = el('button', 'ss-home-link', 'Reset to default'); reset.type = 'button';
     reset.addEventListener('click', () => saveHome(structuredClone(homeDefaults)));
-    extras.append(reset);
-    panel.append(layout, tiles, sections, extras);
+    const done = el('button', 'ss-home-link ss-home-link--primary', 'Done'); done.type = 'button';
+    done.addEventListener('click', () => { customising = false; signature = ''; render(); });
+    const buttons = el('div', 'ss-cz-buttons'); buttons.append(reset, done);
+    head.append(title, buttons);
+
+    const layoutCard = el('fieldset', 'ss-cz-card'); layoutCard.append(el('legend', '', 'Layout'));
+    const layouts = el('div', 'ss-cz-layouts');
+    for (const [key, name] of Object.entries(LAYOUTS)) {
+      const label = el('label', 'ss-cz-layout'); const input = el('input'); input.type = 'radio'; input.name = 'ss-home-layout'; input.value = key; input.checked = home.layout === key;
+      input.addEventListener('change', () => saveHome({ layout: key }));
+      const sketch = el('span', `ss-cz-sketch ss-cz-sketch--${key}`); sketch.setAttribute('aria-hidden', 'true'); sketch.innerHTML = SKETCH[key];
+      label.append(input, sketch, el('strong', '', name), el('small', '', LAYOUT_NOTES[key]));
+      layouts.append(label);
+    }
+    layoutCard.append(layouts);
+
+    const tilesCard = el('fieldset', 'ss-cz-card'); tilesCard.append(el('legend', '', 'Tiles on the wall'));
+    const segments = el('div', 'ss-cz-segments');
+    for (const value of TILES) {
+      const label = el('label', 'ss-cz-segment'); const input = el('input'); input.type = 'radio'; input.name = 'ss-home-tiles'; input.value = String(value); input.checked = home.tiles === value;
+      input.setAttribute('aria-label', `${value} tile${value > 1 ? 's' : ''}`);
+      input.addEventListener('change', () => saveHome({ tiles: value }));
+      label.append(input, el('span', '', String(value))); segments.append(label);
+    }
+    tilesCard.append(segments, el('p', 'ss-cz-hint', 'Live favourites take the first tiles. Spare tiles go to followed channels.'));
+    tilesCard.append(switchRow('Watch together buttons', 'Pick channels and watch them side by side', home.together, input => saveHome({ together: input.checked })));
+
+    const sectionsCard = el('fieldset', 'ss-cz-card ss-cz-card--wide'); sectionsCard.append(el('legend', '', 'Sections'));
+    const grid = el('div', 'ss-cz-sections');
+    for (const [key, [name, note]] of Object.entries(SECTIONS)) grid.append(switchRow(name, key === 'recommended' ? `${note}. Off by default.` : note, home.sections[key], input => saveHome({ sections: { [key]: input.checked } })));
+    sectionsCard.append(grid);
+
+    const body = el('div', 'ss-cz-grid'); body.append(layoutCard, tilesCard, sectionsCard);
+    panel.append(head, body);
     return panel;
   }
-
+  function switchRow(name, note, checked, onChange) {
+    const label = el('label', 'ss-cz-switch');
+    const copy = el('span', 'ss-cz-switch-copy'); copy.append(el('strong', '', name), el('small', '', note));
+    const input = el('input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.checked = checked;
+    input.addEventListener('change', () => onChange(input));
+    label.append(copy, input);
+    return label;
+  }
+  function reasonLine(key) {
+    const why = data?.errors?.[key];
+    return why ? el('span', 'ss-home-why', `Twitch said: ${why}`) : null;
+  }
+  function followedGamesSection() {
+    const head = heading('Categories you follow', data?.followedGames?.length ? String(data.followedGames.length) : '');
+    if (!data?.followedGames) {
+      const empty = el('p', 'ss-home-empty-line', data ? 'Your followed categories aren’t available right now.' : 'Loading…');
+      const why = reasonLine('followedGames');
+      return section('games', head, empty, ...(why ? [why] : []));
+    }
+    if (!data.followedGames.length) return section('games', head, el('p', 'ss-home-empty-line', 'You don’t follow any categories yet. Use the heart on a category page to follow one.'));
+    const grid = el('div', 'ss-home-categories');
+    for (const game of data.followedGames) {
+      const card = categoryCard(game, true);
+      grid.append(card);
+    }
+    return section('games', head, grid);
+  }
   function scheduleSection(live) {
     const tabs = el('div', 'ss-home-tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Schedule filter');
     for (const [key, name] of [['soon', 'Going live soon'], ['started', 'Just started']]) {
@@ -286,7 +344,7 @@
       const fresh = live.filter(([item]) => item.started && Date.now() - item.started < 30 * 60000).sort(([a], [b]) => b.started - a.started);
       for (const [item, fav] of fresh) list.append(row(item, fav, `Started ${since(item.started)} ago${item.game ? ` · ${item.game}` : ''}`));
       if (!fresh.length) list.append(el('span', 'ss-home-empty-line', 'Nobody you follow went live in the last 30 minutes.'));
-    } else if (!data?.schedule) list.append(el('span', 'ss-home-empty-line', data ? 'Schedules aren’t available right now.' : 'Loading…'));
+    } else if (!data?.schedule) { list.append(el('span', 'ss-home-empty-line', data ? 'Schedules aren’t available right now.' : 'Loading…')); const why = reasonLine('schedule'); if (why) list.append(why); }
     else {
       const liveNow = new Set(live.map(([item]) => item.login));
       const upcoming = data.schedule.filter(item => !liveNow.has(item.login));
@@ -320,7 +378,7 @@
     const onWall = new Set(wall.map(([item]) => item.login));
     const also = live.filter(([item]) => !onWall.has(item.login));
     document.documentElement.classList.toggle('ss-home-recs', s.recommended);
-    const next = JSON.stringify([home, customising, scheduleView, together, settings.hideViewerCounts, Math.floor(Date.now() / 60000), live.map(([item]) => item.login), offlineFavs.map(item => item.login), data && [data.drops?.map(drop => drop.id), data.categories?.length, data.schedule?.length, data.signedIn, data.error]]);
+    const next = JSON.stringify([home, customising, scheduleView, together, settings.hideViewerCounts, Math.floor(Date.now() / 60000), live.map(([item]) => item.login), offlineFavs.map(item => item.login), data && [data.drops?.map(drop => drop.id), data.categories?.length, data.schedule?.length, data.followedGames?.map(game => game.slug + game.viewers), JSON.stringify(data.errors || {}), data.signedIn, data.error]]);
     if (next === signature) return;
     signature = next;
     stopPreview();
@@ -384,8 +442,11 @@
     if (s.alsoLive) (shelves ? mainColumn : side).append(alsoSection(shelves));
     if (!s.wall && !s.alsoLive && !live.length && data) mainColumn.append(empty());
     if (s.schedule) (home.layout === 'compact' ? side : mainColumn).append(scheduleSection(live));
+    if (s.followedGames) mainColumn.append(followedGamesSection());
     if (s.drops && data?.drops?.length) mainColumn.append(dropsSection());
+    else if (s.drops && data?.errors?.drops) mainColumn.append(section('drops', heading('Drops now'), el('p', 'ss-home-empty-line', 'Drops aren’t available right now.'), reasonLine('drops')));
     if (s.categories && data?.categories?.length) mainColumn.append(categoriesSection());
+    else if (s.categories && data?.errors?.categories) mainColumn.append(section('categories', heading('Top categories'), el('p', 'ss-home-empty-line', 'Top categories aren’t available right now.'), reasonLine('categories')));
     if (s.offline && offlineFavs.length) (shelves ? mainColumn : side).append(offlineSection());
     if (s.recommended) mainColumn.append(el('p', 'ss-home-recs-note', 'Twitch’s own recommendations are below.'));
     const body = el('div', `ss-home-body ss-home-body--${home.layout}${side.childElementCount ? '' : ' ss-home-body--single'}`);

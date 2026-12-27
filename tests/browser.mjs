@@ -2,7 +2,8 @@ import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { DEFAULTS } from '../extension/shared.js';
+import { DEFAULTS, ADVANCED_KEYS } from '../extension/shared.js';
+const SETUP_KEYS = Object.keys(DEFAULTS).filter(key => !ADVANCED_KEYS.includes(key));
 
 const extensionPath = path.resolve('dist/streamshade');
 await mkdir('artifacts', { recursive: true });
@@ -57,13 +58,26 @@ try {
   popup.on('pageerror', error => errors.push(error.message));
   await popup.setViewportSize({ width: 400, height: 640 });
   await popup.goto(`chrome-extension://${id}/ui/popup.html`);
-  await popup.locator('#autoClaim').waitFor();
+  await popup.locator('#autoClaim').waitFor({ state: 'attached' });
   assert.ok(await popup.locator('#autoClaim').isChecked());
+  // Every preference can be changed from the popup itself.
+  const popupKeys = await popup.locator('[data-setting]').evaluateAll(inputs => inputs.map(input => input.dataset.setting));
+  assert.deepEqual([...new Set([...popupKeys, 'mode'])].sort(), Object.keys(DEFAULTS).sort(), 'Popup must expose every preference');
+  await popup.locator('#group-player > summary').click();
+  await popup.locator('#preferredQuality').selectOption('720');
+  await popup.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Saved'));
+  assert.equal((await worker.evaluate(async () => (await chrome.storage.local.get('settings')).settings)).preferredQuality, '720');
+  await popup.locator('#group-chat-plus > summary').click();
+  await popup.locator('#chatHideWords').fill('spoiler, ending');
+  await popup.locator('#chatHideWords').blur();
+  await popup.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.chatHideWords === 'spoiler, ending');
+  await popup.screenshot({ path: 'artifacts/popup-groups.png', animations: 'disabled' });
+  await popup.locator('#collapse-groups').click();
   await popup.evaluate(() => document.fonts.ready);
   await popup.screenshot({ path: 'artifacts/popup.png', fullPage: true, animations: 'disabled' });
   assert.ok(await popup.locator('.topbar .github-link .lucide-github').isVisible());
   assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert.ok(await popup.evaluate(() => document.body.scrollHeight <= 600), 'Popup must fit Chrome’s 600px maximum height');
+  assert.ok(await popup.evaluate(() => document.body.scrollHeight <= 600 && document.documentElement.scrollHeight <= 640), 'Popup must fit Chrome’s 600px maximum height');
   results.push('Popup shares settings; desktop and narrow layouts render without horizontal overflow.');
 
   const welcome = await context.newPage();
@@ -75,7 +89,7 @@ try {
   await welcome.screenshot({ path: 'artifacts/onboarding-welcome.png', animations: 'disabled' });
   assert.ok(await welcome.locator('.topbar .github-link .lucide-github').isVisible());
   const exposed = await welcome.locator('[data-choice]').evaluateAll(inputs => inputs.map(input => input.dataset.choice));
-  assert.deepEqual([...exposed, 'mode'].sort(), Object.keys(DEFAULTS).sort(), 'Onboarding must include every preference');
+  assert.deepEqual([...exposed, 'mode'].sort(), SETUP_KEYS.sort(), 'Onboarding must include every essential preference');
   await welcome.locator('#setup-next').click(); // Playback
   await welcome.locator('input[name="mode"][value="swap"]').check();
   await welcome.locator('#setup-next').click(); // Extras
@@ -101,7 +115,7 @@ try {
   }
   for (let i=0;i<6;i++) await welcome.locator('#setup-next').click(); // Review
   await welcome.screenshot({path:'artifacts/onboarding-review-mobile.png',fullPage:true,animations:'disabled'});
-  assert.equal(await welcome.locator('#setup-review dt').count(), Object.keys(DEFAULTS).length);
+  assert.equal(await welcome.locator('#setup-review dt').count(), SETUP_KEYS.length);
   assert.ok((await welcome.locator('#setup-review').innerText()).includes('Strikethrough'));
   assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('settings')).settings.mode), 'adaptive', 'Draft must not save before Finish');
   await welcome.locator('#setup-back').click();
@@ -262,6 +276,54 @@ try {
   assert.equal(paused, 1, JSON.stringify(errors));
   await home.close();
   results.push('Front-page carousel autoplay is paused once per source; manual replay and ordinary videos are left alone.');
+
+  // Quality-of-life helpers: chat filters, player buttons, hidden browse cards and preferred quality.
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, preferredQuality: 'source', chatHideWords: 'spoiler', chatHideUsers: 'pest', hideBotMessages: true, chatHighlightWords: 'giveaway', chatTimestamps: true, hiddenChannels: 'hidden_one', hiddenCategories: 'Slots', screenshotButton: true, pipButton: true, sleepTimer: true, liveRewind: true } }); });
+  await context.route('https://www.twitch.tv/qol_fixture', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html class="tw-root--theme-dark"><body><div data-a-target="video-player" style="position:relative;width:640px;height:360px"><video id="v" muted></video><div class="player-controls__right-control-group"><button data-a-target="player-theatre-mode-button" aria-label="Theatre Mode (alt+t)">T</button></div></div>
+    <div class="chat-scrollable-area__message-container">
+      <div class="chat-line__message" id="c1"><span data-a-user="friend"><span class="chat-author__display-name" style="color: rgb(20, 20, 60)">friend</span></span><span class="text-fragment">hello there</span></div>
+      <div class="chat-line__message" id="c2"><span data-a-user="friend"></span><span class="text-fragment">big SPOILER ahead</span></div>
+      <div class="chat-line__message" id="c3"><span data-a-user="pest"></span><span class="text-fragment">hi</span></div>
+      <div class="chat-line__message" id="c4"><span data-a-user="nightbot"></span><span class="text-fragment">!commands</span></div>
+      <div class="chat-line__message" id="c5"><span data-a-user="friend"></span><span class="text-fragment">giveaway soon</span></div>
+    </div></body></html>` }));
+  const qol = await context.newPage();
+  qol.on('pageerror', error => errors.push(error.message));
+  await qol.goto('https://www.twitch.tv/qol_fixture');
+  await qol.waitForFunction(() => document.querySelector('#c2').classList.contains('ss-chat-hidden'));
+  assert.deepEqual(await qol.evaluate(() => ['c1', 'c2', 'c3', 'c4', 'c5'].map(id => document.getElementById(id).classList.contains('ss-chat-hidden'))), [false, true, true, true, false]);
+  assert.ok(await qol.locator('#c5').evaluate(node => node.classList.contains('ss-chat-highlight')));
+  assert.notEqual(await qol.locator('#c1 .chat-author__display-name').evaluate(node => node.style.color), 'rgb(20, 20, 60)', 'Dark username colours are brightened');
+  assert.equal(await qol.evaluate(() => JSON.parse(localStorage.getItem('video-quality')).default), 'chunked');
+  await qol.evaluate(async () => {
+    const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 36;
+    const draw = canvas.getContext('2d'); setInterval(() => { draw.fillStyle = Math.random() > .5 ? '#3a7' : '#a37'; draw.fillRect(0, 0, 64, 36); }, 40);
+    const video = document.querySelector('#v'); video.srcObject = canvas.captureStream(10); await video.play().catch(() => {});
+  });
+  await qol.locator('.ss-shot-button').waitFor();
+  for (const cls of ['ss-pip-button', 'ss-sleep-button', 'ss-rewind-button']) assert.equal(await qol.locator('.' + cls).count(), 1, cls);
+  assert.equal(await qol.locator('.ss-speed-button').count(), 0, 'Speed control only appears on videos');
+  const download = qol.waitForEvent('download');
+  await qol.locator('.ss-shot-button').click();
+  assert.match((await download).suggestedFilename(), /^qol_fixture_\d{4}-\d\d-\d\d_\d{6}\.png$/);
+  await qol.locator('.ss-sleep-button').click();
+  await qol.waitForFunction(() => document.querySelector('.ss-sleep-button').textContent === '30m');
+  await qol.evaluate(() => document.querySelector('.chat-scrollable-area__message-container').insertAdjacentHTML('beforeend', '<div class="chat-line__message" id="c6"><span data-a-user="streamelements"></span><span class="text-fragment">ad</span></div>'));
+  await qol.waitForFunction(() => document.querySelector('#c6').classList.contains('ss-chat-hidden'));
+  assert.ok(await qol.locator('#c1 .ss-chat-time').count() === 0 && await qol.locator('#c6 .ss-chat-time').count() === 1, 'Only newly arrived messages get a timestamp');
+  await qol.screenshot({ path: 'artifacts/qol-player.png', animations: 'disabled' });
+  await qol.close();
+  await context.route('https://www.twitch.tv/directory/all', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><div class="grid">
+    <div data-target="" id="card1"><article><a data-a-target="preview-card-image-link" href="/visible_one">x</a><a data-a-target="preview-card-game-link" href="/directory/category/art">Art</a></article></div>
+    <div data-target="" id="card2"><article><a data-a-target="preview-card-image-link" href="/hidden_one">x</a><a data-a-target="preview-card-game-link" href="/directory/category/art">Art</a></article></div>
+    <div data-target="" id="card3"><article><a data-a-target="preview-card-image-link" href="/someone">x</a><a data-a-target="preview-card-game-link" href="/directory/category/slots">Slots</a></article></div></div>` }));
+  const browse = await context.newPage();
+  browse.on('pageerror', error => errors.push(error.message));
+  await browse.goto('https://www.twitch.tv/directory/all');
+  await browse.waitForFunction(() => document.querySelector('#card2').hasAttribute('data-streamshade-hidden'));
+  assert.deepEqual(await browse.evaluate(() => ['card1', 'card2', 'card3'].map(id => getComputedStyle(document.getElementById(id)).display === 'none')), [false, true, true]);
+  await browse.close();
+  results.push('Quality-of-life helpers filter and highlight chat, brighten dark names, add player buttons, save screenshots, run the sleep timer, set preferred quality and hide chosen channels and categories.');
 
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, enabled: false } }); });
   await twitch.waitForFunction(() => window.StreamshadeEnabled === false);

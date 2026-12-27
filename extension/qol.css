@@ -1,0 +1,25 @@
+/* Quality-of-life styles. Every rule is scoped to an extension class or attribute. */
+.ss-player-button{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;margin:0 2px;padding:0 5px;border:0;border-radius:4px;background:transparent;color:#fff;cursor:pointer;font:600 12px/1 system-ui,sans-serif}
+.ss-player-button:hover{background:rgba(255,255,255,.15)}
+.ss-player-button:focus-visible{outline:2px solid #b9f6cf;outline-offset:1px}
+.ss-button-text{font-variant-numeric:tabular-nums;white-space:nowrap}
+#streamshade-qol-toast{position:absolute;top:50%;left:50%;z-index:60;transform:translate(-50%,-50%);padding:9px 14px;border:1px solid #b9f6cf38;border-radius:8px;background:#111d20eb;color:#c5f6d7;font:500 13px/1.3 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .18s}
+#streamshade-qol-toast.ss-visible{opacity:1}
+#streamshade-stats{position:absolute;top:12px;right:12px;z-index:55;padding:5px 9px;border-radius:6px;background:#000a;color:#c5f6d7;font:500 11px/1.3 ui-monospace,monospace;pointer-events:none}
+/* Chat */
+.chat-line__message.ss-chat-hidden{display:none!important}
+.chat-line__message.ss-chat-highlight{background:color-mix(in srgb,#b9f6cf 16%,transparent)!important;box-shadow:inset 3px 0 #b9f6cf}
+.ss-chat-time{margin-right:5px;color:#8a9b92;font-size:.85em;font-variant-numeric:tabular-nums}
+.ss-chat-note{display:inline-block;margin:0 4px;padding:0 5px;border-radius:4px;background:#b9f6cf26;color:#b9f6cf;font-size:.82em;font-weight:600;vertical-align:baseline}
+html.ss-chatFont .chat-scrollable-area__message-container,html.ss-chatFont .chat-line__message{font-size:var(--ss-chat-font)!important;line-height:1.45!important}
+html.ss-hideChatBadges .chat-line__message .chat-badge,html.ss-hideChatBadges .chat-line__message [data-a-target="chat-badge"],html.ss-hideChatBadges .chat-line__message .chat-line__message--badges{display:none!important}
+html.ss-hideChatHighlights .community-highlight-stack,html.ss-hideChatHighlights [class*="community-highlight-stack"],html.ss-hideChatHighlights .pinned-chat__message,html.ss-hideChatHighlights [data-a-target="pinned-chat"]{display:none!important}
+html.ss-hideChatExtras [data-test-selector="community-prediction-highlight-header"],html.ss-hideChatExtras [class*="prediction-highlight"],html.ss-hideChatExtras [data-test-selector="hype-chat-pinned"],html.ss-hideChatExtras [class*="paid-pinned-chat"]{display:none!important}
+html.ss-hideChatBits [data-a-target="bits-button"],html.ss-hideChatBits [data-test-selector="bits-button"],html.ss-hideChatBits .chat-input [aria-label^="Cheer"],html.ss-hideChatBits .chat-input [aria-label*="Bits"],html.ss-hideChatBits .channel-leaderboard,html.ss-hideChatBits [class*="channel-leaderboard"],html.ss-hideChatBits [data-test-selector="channel-leaderboard-container"],html.ss-hideChatBits [data-a-target="bits-cheer-banner"],html.ss-hideChatBits [class*="cheer-banner"]{display:none!important}
+/* Browse */
+[data-streamshade-hidden]{display:none!important}
+/* VODs */
+html.ss-hideVodLengths a[data-a-target="preview-card-image-link"][href*="/videos/"] .tw-media-card-stat,
+html.ss-hideVodLengths a[href*="/videos/"] [data-a-target="video-time"],
+html.ss-hideVodLengths [data-a-target="player-seekbar-duration"],
+html.ss-hideVodLengths [data-a-target="player-seekbar"]{visibility:hidden!important}

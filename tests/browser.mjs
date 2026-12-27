@@ -121,6 +121,11 @@ try {
   await welcome.locator('#home-tiles').selectOption('6');
   await welcome.locator('#home-section-drops').uncheck();
   await welcome.screenshot({path:'artifacts/onboarding-home.png',fullPage:true,animations:'disabled'});
+  await welcome.locator('#setup-next').click(); // Appearance
+  assert.ok(await welcome.locator('#look-background').isVisible(), 'setup offers the appearance choices');
+  await welcome.locator('#look-background').selectOption('oled');
+  assert.equal((await worker.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance))?.background, 'oled', 'appearance choices in setup are saved');
+  await worker.evaluate(async () => { await chrome.storage.local.remove('appearance'); });
   await welcome.locator('#setup-next').click(); // Player
   await welcome.locator('#autoTheatre').check();
   await welcome.locator('#preferredQuality').selectOption('720');
@@ -393,7 +398,10 @@ try {
   await twitch.waitForFunction(() => document.querySelectorAll('.ss-cat-section .ss-cat-card').length === 2);
   assert.equal(await twitch.evaluate(() => document.querySelector('.ss-cat-section').parentElement.lastElementChild.classList.contains('ss-cat-section')), true, 'categories default to the bottom');
   assert.equal(await twitch.locator('.ss-cat-card').first().getAttribute('href'), '/directory/category/chess');
-  assert.equal(await twitch.locator('.ss-cat-card').first().locator('.ss-fav-meta').textContent(), '52K watching');
+  assert.equal(await twitch.locator('.ss-cat-card').first().locator('.ss-fav-meta').textContent(), 'Live', 'Hide viewer counts covers followed categories');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideViewerCounts: false } }); });
+  await twitch.waitForFunction(() => document.querySelector('.ss-cat-card .ss-fav-meta')?.textContent === '52K watching');
+  await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, hideViewerCounts: true } }); });
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'top' } }); });
   await twitch.waitForFunction(() => document.querySelector('.ss-cat-section')?.nextElementSibling?.id === 'followed');
   await worker.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, followedCategories: 'off' } }); });
